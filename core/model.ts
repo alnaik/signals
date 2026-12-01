@@ -193,7 +193,12 @@ type SmallOpts = {
   maxTokens?: number;
   model?: string; // another model than the small one (a message draft runs on Work's)
   pressed?: boolean; // started by your press: never held by, nor counted in, the day's background calls
+  // How hard the model thinks: "low" on the API key unless a step asks for more; on the
+  // subscription Claude Code's own default unless a step asks (its --effort).
+  effort?: Effort;
+  timeoutMs?: number; // the subscription's run, 2 minutes unless a step needs longer
 };
+export type Effort = "low" | "medium" | "high" | "xhigh" | "max";
 
 /** One headless Claude Code call with no tools at all: the prompt in, the schema's JSON out. */
 async function viaClaudeCode(opts: SmallOpts, model: string): Promise<{ json: unknown; usd: number }> {
@@ -220,10 +225,11 @@ async function viaClaudeCode(opts: SmallOpts, model: string): Promise<{ json: un
       "--no-session-persistence",
       "--system-prompt",
       opts.system,
+      ...(opts.effort ? ["--effort", opts.effort] : []),
     ],
     { cwd: os.tmpdir(), env, stdin: new Blob([opts.user]), stdout: "pipe", stderr: "pipe" },
   );
-  const timer = setTimeout(() => proc.kill(), 120_000);
+  const timer = setTimeout(() => proc.kill(), opts.timeoutMs ?? 120_000);
   const [out, err, code] = await Promise.all([
     new Response(proc.stdout).text(),
     new Response(proc.stderr).text(),
@@ -283,7 +289,7 @@ async function smallJsonOnce<T>(opts: SmallOpts, viaSubscription: boolean): Prom
     // API refuses ("unexpected end of hex escape"): such a half becomes U+FFFD.
     system: opts.system.toWellFormed(),
     messages: [{ role: "user", content: opts.user.toWellFormed() }],
-    output_config: { effort: "low", format: { type: "json_schema", schema: opts.schema } },
+    output_config: { effort: opts.effort ?? "low", format: { type: "json_schema", schema: opts.schema } },
   });
   record({
     kind: "model",

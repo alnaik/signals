@@ -143,6 +143,43 @@ test("picked the subscription, signed out, with a key: the key runs it, within t
   }
 });
 
+test("effort: low unless a step asks for more, on the key; on the subscription only when asked", async () => {
+  writeFileSync(path.join(data.dir, "config.toml"), '[runner]\nmode = "claude-code-api-key"\n');
+  setSignedIn({ in: false, plan: null });
+  const realFetch = globalThis.fetch;
+  const efforts: unknown[] = [];
+  globalThis.fetch = (async (_url: string, init: RequestInit) => {
+    efforts.push(JSON.parse(String(init.body)).output_config.effort);
+    return Response.json({
+      id: "m",
+      type: "message",
+      role: "assistant",
+      model: "claude-haiku-5-5",
+      stop_reason: "end_turn",
+      content: [{ type: "text", text: '{"supported":true}' }],
+      usage: { input_tokens: 10, output_tokens: 5 },
+    });
+  }) as unknown as typeof fetch;
+  try {
+    await smallJson({ station: "probe", system: "s", user: "u", schema });
+    await smallJson({ station: "probe", system: "s", user: "u", schema, effort: "high" });
+    expect(efforts).toEqual(["low", "high"]);
+  } finally {
+    globalThis.fetch = realFetch;
+  }
+  setRunnerMode("claude-code-subscription");
+  setSignedIn({ in: true, plan: "pro" });
+  const args = () => readFileSync(`${SEEN}.args`, "utf8").split("\n");
+  await smallJson({ station: "probe", system: "s", user: "u", schema, pressed: true });
+  expect(args()).not.toContain("--effort");
+  await smallJson({ station: "probe", system: "s", user: "u", schema, pressed: true, effort: "medium" });
+  expect(args().slice(args().indexOf("--effort"), args().indexOf("--effort") + 2)).toEqual([
+    "--effort",
+    "medium",
+  ]);
+  setSignedIn({ in: false, plan: null });
+});
+
 test("a Claude Code that never answers whether it is signed in holds the look for its wait only, and is looked at again later", async () => {
   // Its `auth status` hangs, and a child it started keeps its output open after it is stopped.
   const stuck = path.join(os.tmpdir(), `fake-claude-stuck-${process.pid}.sh`);
