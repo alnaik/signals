@@ -16,6 +16,7 @@ import {
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { profile } from "../apply/me.ts";
+import { bunNow } from "../core/bun.ts";
 import { loadConfig } from "../core/config.ts";
 import { derive } from "../core/derive.ts";
 import * as index from "../core/index-db.ts";
@@ -53,7 +54,7 @@ export function stationArgs(o: {
     mcpServers: {
       jobsignal: {
         type: "stdio",
-        command: process.execPath,
+        command: bunNow(),
         args: [o.server, ...o.serverArgs],
         env: { JOBSIGNAL_DATA: dataDir(), PATH: process.env.PATH ?? "", HOME: process.env.HOME ?? "" },
       },

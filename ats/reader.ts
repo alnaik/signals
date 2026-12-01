@@ -5,6 +5,7 @@ import { AsyncLocalStorage } from "node:async_hooks";
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import path from "node:path";
+import { bunNow } from "../core/bun.ts";
 import { loadConfig } from "../core/config.ts";
 import { politeGet, robotsException } from "../core/http.ts";
 import { event } from "../core/trace.ts";
@@ -339,7 +340,7 @@ export async function runRunner(
   const signal = deadline.getStore();
   if (companies.length === 0 || signal?.aborted) return [];
   const cfg = loadConfig().polling;
-  const proc = Bun.spawn([process.execPath, RUNNER], {
+  const proc = Bun.spawn([bunNow(), RUNNER], {
     env: {
       PATH: process.env.PATH ?? "/usr/bin:/bin",
       HOME: "/nonexistent",

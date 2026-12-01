@@ -12,6 +12,7 @@
 import { closeSync, mkdirSync, openSync } from "node:fs";
 import path from "node:path";
 import { canReadPages } from "../ats/read-page.ts";
+import { bunNow } from "../core/bun.ts";
 import { getMeta, markChanged, setMeta } from "../core/db.ts";
 import { canSpend } from "../core/ledger.ts";
 import { lockHolder, takeLock } from "../core/lock.ts";
@@ -82,7 +83,7 @@ export async function startBatch(now = new Date()): Promise<string> {
   mkdirSync(path.join(dataDir(), "logs"), { recursive: true });
   const log = openSync(path.join(dataDir(), "logs", "batch.log"), "a");
   try {
-    spawner([process.execPath, path.join(ROOT, "bin", "jobsignal.ts"), "find-boards"], log);
+    spawner([bunNow(), path.join(ROOT, "bin", "jobsignal.ts"), "find-boards"], log);
   } finally {
     closeSync(log);
   }

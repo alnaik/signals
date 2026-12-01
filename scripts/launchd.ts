@@ -3,6 +3,7 @@
 import { existsSync, mkdirSync, unlinkSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { bunPath } from "../core/bun.ts";
 import { dataDir } from "../core/paths.ts";
 
 const ROOT = path.resolve(import.meta.dir, "..");
@@ -12,14 +13,6 @@ export const LABELS = { board: "com.jobsignal.board", tick: "com.jobsignal.tick"
 
 function esc(s: string): string {
   return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
-}
-
-/**
- * Bun's stable path. Homebrew's real binary lives in a versioned Cellar folder that an upgrade
- * deletes, which would stop every job; its bin/ link survives upgrades.
- */
-export function bunPath(exec = process.execPath, onPath = Bun.which("bun")): string {
-  return exec.includes("/Cellar/") && onPath ? onPath : exec;
 }
 
 /**
