@@ -145,6 +145,20 @@ function Channels({ d, channels, ctx }: { d: Detail; channels: Channel[]; ctx: C
             <span className="conf-guessed">link</span>
             <span />
           </div>
+        ) : c.channel === "link" ? (
+          <div key={c.channel + c.value} style={{ display: "contents" }}>
+            <span className="muted">Link</span>
+            <a
+              href={safeHref(c.url ?? c.value)}
+              target="_blank"
+              rel="noreferrer"
+              style={{ overflowWrap: "anywhere" }}
+            >
+              {linkLabel(c.url ?? c.value)} ↗
+            </a>
+            <span className={`conf-${c.confidence}`}>{c.confidence}</span>
+            <span />
+          </div>
         ) : (
           <div key={c.channel + c.value} style={{ display: "contents" }}>
             <span className="muted">{c.channel === "x" ? "X" : sentence(c.channel)}</span>
@@ -172,6 +186,7 @@ function Channels({ d, channels, ctx }: { d: Detail; channels: Channel[]; ctx: C
 function savedBy(c: Contact): string {
   if (c.actor === "gather" || c.actor === "worker") return "Work";
   if (c.actor === "lookup") return "Look up";
+  if (c.actor === "you") return "you, by hand";
   return sentence(c.actor);
 }
 
@@ -220,6 +235,55 @@ function People({ d, who, ctx }: { d: Detail; who: string; ctx: Ctx }) {
         </div>
       )}
     </>
+  );
+}
+
+/** Set person by hand: a name and, if you have one, a link. Free: nothing is looked up. */
+function SetPerson({ d, ctx }: { d: Detail; ctx: Ctx }) {
+  const [open, setOpen] = useState(false);
+  const [name, setName] = useState("");
+  const [link, setLink] = useState("");
+  if (!open)
+    return (
+      <div>
+        <button type="button" className="small link" onClick={() => setOpen(true)}>
+          Set person by hand
+        </button>
+      </div>
+    );
+  const save = async () => {
+    const res = await ctx.post(`/api/threads/${d.id}/person`, { name, link });
+    const out = await res.json().catch(() => ({ toast: "Something went wrong" }));
+    ctx.toast(out.toast);
+    if (!res.ok) return;
+    setOpen(false);
+    setName("");
+    setLink("");
+    await ctx.refetch(d.id);
+  };
+  return (
+    <div style={{ display: "flex", gap: 6, alignItems: "center", flexWrap: "wrap", marginTop: 6 }}>
+      <input
+        aria-label="The person's name"
+        value={name}
+        onChange={(e) => setName(e.target.value)}
+        placeholder="Name"
+        style={{ minWidth: 140 }}
+      />
+      <input
+        aria-label="A link to them (optional)"
+        value={link}
+        onChange={(e) => setLink(e.target.value)}
+        placeholder="https:// (optional)"
+        style={{ flex: 1, minWidth: 160 }}
+      />
+      <button type="button" className="small" disabled={!name.trim()} onClick={save}>
+        Save
+      </button>
+      <button type="button" className="small link" onClick={() => setOpen(false)}>
+        Cancel
+      </button>
+    </div>
   );
 }
 
@@ -354,6 +418,7 @@ function Research({ d, ctx }: { d: Detail; ctx: Ctx }) {
             d={d}
           >
             <People d={d} who={who} ctx={ctx} />
+            <SetPerson d={d} ctx={ctx} />
           </Line>
         )}
         {r && <Line label={r.proof.budget ? `Proof · ${r.proof.budget}` : "Proof"} line={r.proof} d={d} />}
