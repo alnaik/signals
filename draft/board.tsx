@@ -148,10 +148,15 @@ function Message({ d, ctx }: { d: Detail; ctx: Ctx }) {
   const go = async (body: Record<string, unknown>) => {
     setBusy(true);
     setOthers(false);
-    const res = await ctx.post(`/api/draft/${d.id}`, body);
-    const out = await res.json().catch(() => ({ toast: "Something went wrong" }));
-    setBusy(false);
-    ctx.toast(out.toast);
+    try {
+      const res = await ctx.post(`/api/draft/${d.id}`, body);
+      const out = await res.json().catch(() => ({ toast: "Something went wrong" }));
+      ctx.toast(out.toast);
+    } catch {
+      ctx.toast("Writing the draft lost its connection to the board; press again");
+    } finally {
+      setBusy(false);
+    }
     await ctx.refetch(d.id);
   };
   const last = s.last?.data;
