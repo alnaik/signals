@@ -58,7 +58,7 @@ export type Role = {
   status: RoleStatus;
   since: string;
   reposted?: string;
-  focus: boolean; // in what Work, Narrow and the proof folder aim at (on unless you turned it off)
+  focus: boolean; // in what Work, Narrow and the proof folder aim at (off until you turn it on; none on = every role)
 };
 
 export type Summary = {
@@ -178,14 +178,15 @@ export function derive(log: Entry[], now = new Date()): Detail {
   let version: string | null = null; // the Narrow version built from it, while it is the latest outcome
   let folder = false;
   let drafted = false;
-  // The roles turned out of focus when the brief was written, to tell a focus changed since.
-  const offNow = () =>
+  // The roles in focus when the brief was written, to tell a focus changed since. A role that
+  // arrives later comes in out of focus, so it changes nothing here.
+  const focusNow = () =>
     [...roles.values()]
-      .filter((r) => !r.focus)
+      .filter((r) => r.focus)
       .map((r) => r.key)
       .sort()
       .join("\n");
-  let offAtBrief = "";
+  let focusAtBrief = "";
 
   // A key from another read may name the posting's host with www. (Weave's gone notes on 2026-10-28).
   const role = (key: string | undefined) =>
@@ -221,7 +222,7 @@ export function derive(log: Entry[], now = new Date()): Detail {
           status: "apply",
           since: e.ts,
           ...(d.reposted ? { reposted: d.reposted } : {}),
-          focus: true,
+          focus: false,
         });
         break;
       }
@@ -239,6 +240,7 @@ export function derive(log: Entry[], now = new Date()): Detail {
             break;
           case "focus": {
             const r = role(d.url);
+            // "only" (one role on, every other off) is no longer offered; older logs hold it.
             if (r && d.only) for (const x of roles.values()) x.focus = x === r;
             else if (r) r.focus = !!d.on;
             break;
@@ -329,7 +331,7 @@ export function derive(log: Entry[], now = new Date()): Detail {
         if (d.problem) {
           block = e; // a research entry from before the redesign is a timeline line
           [version, folder, drafted] = [null, false, false];
-          offAtBrief = offNow();
+          focusAtBrief = focusNow();
         }
         break;
       case "narrow":
@@ -399,7 +401,7 @@ export function derive(log: Entry[], now = new Date()): Detail {
       person: { ...cite(d.person), name: d.person?.name ?? "", role: d.person?.role ?? "" },
       proof: { ...cite(d.proof), budget: d.proof?.budget ?? "" },
       uncited: 0,
-      focusChanged: offNow() !== offAtBrief,
+      focusChanged: focusNow() !== focusAtBrief,
     };
     s.research.uncited = [s.research.problem, s.research.person, s.research.proof].filter(
       (l) => l.uncited,
@@ -434,8 +436,8 @@ export function detail(id: string, log: Entry[], now = new Date()): Detail {
 }
 
 /**
- * The roles a thread aims at: not dismissed, and in focus. With none in focus (every one turned
- * off), all the roles not dismissed, so a thread never aims at nothing. `open` keeps only the roles
+ * The roles a thread aims at: not dismissed, and in focus. With none in focus (every role starts
+ * out of focus), all the roles not dismissed, so a thread never aims at nothing. `open` keeps only the roles
  * still listed or applied to (apply, applied), as Narrow and the proof folder read them.
  */
 export function focusOf(roles: Role[], open = false): Role[] {

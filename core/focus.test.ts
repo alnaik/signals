@@ -33,17 +33,27 @@ const research = () =>
 const roles = () => [posting(A, "Data Engineer"), posting(B, "Frontend Engineer"), posting(C, "Designer")];
 
 describe("focus roles", () => {
-  test("every role starts in focus; one can be turned off and on again", () => {
+  test("every role starts out of focus, which aims at all of them; one can be turned on and off again", () => {
     const log = roles();
-    expect(derive(log).roles.map((r) => r.focus)).toEqual([true, true, true]);
+    expect(derive(log).roles.map((r) => r.focus)).toEqual([false, false, false]);
+    expect(focusOf(derive(log).roles)).toHaveLength(3);
+    log.push(dec("focus", { url: B, on: true }), dec("focus", { url: C, on: true }));
+    expect(derive(log).roles.map((r) => r.focus)).toEqual([false, true, true]);
+    expect(focusOf(derive(log).roles).map((r) => r.title)).toEqual(["Frontend Engineer", "Designer"]);
     log.push(dec("focus", { url: B, on: false }));
-    expect(derive(log).roles.map((r) => r.focus)).toEqual([true, false, true]);
-    expect(focusOf(derive(log).roles).map((r) => r.title)).toEqual(["Data Engineer", "Designer"]);
-    log.push(dec("focus", { url: B, on: true }));
-    expect(derive(log).roles.map((r) => r.focus)).toEqual([true, true, true]);
+    expect(focusOf(derive(log).roles).map((r) => r.title)).toEqual(["Designer"]);
   });
 
-  test("Only this turns every other role off", () => {
+  test("a role that arrives later comes in out of focus", () => {
+    const log = [
+      posting(A, "Data Engineer"),
+      dec("focus", { url: A, on: true }),
+      posting(B, "Frontend Engineer"),
+    ];
+    expect(focusOf(derive(log).roles).map((r) => r.title)).toEqual(["Data Engineer"]);
+  });
+
+  test("an older log's Only this still turns every other role off", () => {
     const log = [...roles(), dec("focus", { url: C, only: true })];
     expect(focusOf(derive(log).roles).map((r) => r.title)).toEqual(["Designer"]);
   });
@@ -63,7 +73,7 @@ describe("focus roles", () => {
   test("focus changed: only when a role's focus moved after the brief, in either order", () => {
     const before = [
       ...roles(),
-      dec("focus", { url: B, on: false }),
+      dec("focus", { url: B, on: true }),
       fact("Posting: Data Engineer", A),
       research(),
     ];
@@ -72,11 +82,14 @@ describe("focus roles", () => {
       ...roles(),
       fact("Posting: Data Engineer", A),
       research(),
-      dec("focus", { url: B, on: false }),
+      dec("focus", { url: B, on: true }),
     ];
     expect(derive(after).research?.focusChanged).toBe(true);
     // Turned back as it was: nothing changed.
-    after.push(dec("focus", { url: B, on: true }));
+    after.push(dec("focus", { url: B, on: false }));
+    expect(derive(after).research?.focusChanged).toBe(false);
+    // A role arriving after the brief isn't a focus change.
+    after.push(posting("https://jobs.example.com/contoso/4", "Analyst"));
     expect(derive(after).research?.focusChanged).toBe(false);
   });
 

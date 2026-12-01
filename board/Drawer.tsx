@@ -445,9 +445,9 @@ function Roles({ d, ctx }: { d: Detail; ctx: Ctx }) {
     <section className="d-sec" style={{ gap: 6 }}>
       <div className="d-label">
         Roles
-        {focusing && inFocus > 0 && inFocus < live.length && (
+        {focusing && (
           <span className="muted" style={{ marginLeft: 8, textTransform: "none", letterSpacing: 0 }}>
-            Focus: {inFocus} of {live.length}
+            {inFocus ? `Focus: ${inFocus} of ${live.length}` : `No focus: Work aims at all ${live.length}`}
           </span>
         )}
       </div>
@@ -502,24 +502,16 @@ function RoleLine({
         </button>
       )}
       {switchable && (
-        <>
-          <button
-            type="button"
-            className="small"
-            aria-pressed={r.focus}
-            title="In focus: what Work, Narrow and the proof folder aim at"
-            onClick={() => decide(ctx, d.id, { action: "focus", url: r.key, on: !r.focus })}
-          >
-            {r.focus ? "In focus" : "Out of focus"}
-          </button>
-          <button
-            type="button"
-            className="link"
-            onClick={() => decide(ctx, d.id, { action: "focus", url: r.key, only: true })}
-          >
-            Only this
-          </button>
-        </>
+        // One switch: dark while the role is in focus (what Work, Narrow and the proof folder aim at).
+        <button
+          type="button"
+          className={r.focus ? "small primary" : "small"}
+          aria-pressed={r.focus}
+          title={r.focus ? "In focus: press to take it out" : "Out of focus: press to aim Work at it"}
+          onClick={() => decide(ctx, d.id, { action: "focus", url: r.key, on: !r.focus })}
+        >
+          Focus
+        </button>
       )}
     </div>
   );
