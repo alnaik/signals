@@ -257,7 +257,7 @@ test("Narrow reads the cited pages first, keeps them by hash, lists what it won'
   const id = thread();
   const web = mockWeb();
   const toast = await press(id, { format: "code", idea: "  a tiny CLI \n first " });
-  expect(toast).toBe("Narrowed · all six fields · This press: $0.02 · 1 call");
+  expect(toast).toBe("Narrowed · all six fields");
   // Never asked of the web: LinkedIn, x.com, crt.sh.
   expect(web.asked.some((u) => /linkedin|x\.com|crt\.sh/.test(u))).toBe(false);
   const v = last(id) as VersionData;

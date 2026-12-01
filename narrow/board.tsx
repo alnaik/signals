@@ -6,7 +6,6 @@ import { safeHref } from "../board/format.ts";
 import type { BoardFeature, Ctx } from "../board/slots.ts";
 import type { Detail } from "../core/derive.ts";
 import {
-  costLine,
   FIELDS,
   FORMATS,
   type Format,
@@ -105,11 +104,16 @@ function Narrow({ d, ctx }: { d: Detail; ctx: Ctx }) {
   const { last, version } = narrowState(d.entries);
   const go = async () => {
     setBusy(true);
-    const res = await ctx.post(`/api/narrow/${d.id}`, { ...(format ? { format } : {}), idea });
-    const out = await res.json().catch(() => ({ toast: "Something went wrong" }));
-    setBusy(false);
-    ctx.toast(out.toast);
-    if (res.ok) setSteering(false);
+    try {
+      const res = await ctx.post(`/api/narrow/${d.id}`, { ...(format ? { format } : {}), idea });
+      const out = await res.json().catch(() => ({ toast: "Something went wrong" }));
+      ctx.toast(out.toast);
+      if (res.ok) setSteering(false);
+    } catch {
+      ctx.toast("Narrow lost its connection to the board; press again");
+    } finally {
+      setBusy(false);
+    }
     await ctx.refetch(d.id);
   };
   const showSteer = !version || steering;
@@ -153,9 +157,6 @@ function Narrow({ d, ctx }: { d: Detail; ctx: Ctx }) {
       {(last?.step === "version" || last?.step === "failed") && (
         <>
           <Material saved={last.saved} />
-          <div className="mono muted" style={{ fontSize: 12 }}>
-            {costLine(last)}
-          </div>
           <div className="muted" style={{ fontSize: 12 }}>
             {OUTSIDE_LEDGER}
           </div>

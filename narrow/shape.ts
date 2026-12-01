@@ -197,10 +197,3 @@ export function narrowState(entries: Entry[]): { last: NarrowData | null; versio
   }
   return { last, version };
 }
-
-/** A cost as the ledger has it: the subscription's notional price beside its zero. */
-export function costLine(d: { usd: number; notional_usd: number; calls: number }): string {
-  const calls = `${d.calls} call${d.calls === 1 ? "" : "s"}`;
-  if (d.usd > 0 || d.notional_usd === 0) return `This press: $${d.usd.toFixed(2)} · ${calls}`;
-  return `This press: $0.00 on your Claude subscription (about $${d.notional_usd.toFixed(2)} at API prices) · ${calls}`;
-}

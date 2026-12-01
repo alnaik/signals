@@ -17,7 +17,6 @@ import {
   type Answer,
   CAPS,
   check,
-  costLine,
   FORMATS,
   type Format,
   MAX_IDEA,
@@ -211,7 +210,7 @@ export async function press(id: string, body: { format?: unknown; idea?: unknown
     const fields = r.missing.length
       ? `${r.missing.length} field${r.missing.length > 1 ? "s" : ""} left out`
       : "all six fields";
-    return `Narrowed · ${fields} · ${costLine(cost)}`;
+    return `Narrowed · ${fields}`;
   }
   const text = `Narrow failed twice: ${reasons.join("; ")}. Nothing is shown; press again or steer it.`;
   note(id, { step: "failed", text, reasons, saved: m.saved, ...spent(id, since, calls) });
