@@ -60,6 +60,20 @@ export function decide(id: string, body: Record<string, any>, now = new Date()):
       if (body.what) data.what = String(body.what);
       toast = "Copied";
       break;
+    case "focus": {
+      const role = t.roles.find((r) => r.key === body.url);
+      if (!role) return no("No such role on this thread", 400);
+      if (role.status === "dismissed") return no("A dismissed role is never in focus");
+      data.url = role.key;
+      if (body.only) {
+        data.only = true;
+        toast = `Focus: only ${role.title}`;
+      } else {
+        data.on = !!body.on;
+        toast = `${data.on ? "In focus" : "Out of focus"} · ${role.title}`;
+      }
+      break;
+    }
     case "proof_built": {
       // The proof Work planned, now made: its link is what a draft's first sentence carries.
       if (!t.research?.proof.text) return no("Work hasn't planned a proof here yet", 400);

@@ -2,7 +2,7 @@
 // .claude/settings.json, as text. Every word that came from the web, or that a model wrote from
 // it (the version's own fields, the brief's lines, fact quotes, role titles, page labels), goes in
 // a Markdown code fence longer than any backtick run inside it, so nothing in it can close the fence.
-import type { Detail, Fact } from "../core/derive.ts";
+import { type Detail, type Fact, focusOf } from "../core/derive.ts";
 import type { Evidence } from "../draft/shape.ts";
 import { FIELDS, LABEL, type Line, type Saved, type VersionData } from "../narrow/shape.ts";
 import type { Clone } from "./clone.ts";
@@ -72,9 +72,9 @@ export function briefMd(o: {
       fence([f.text, `Link: ${f.source?.url ?? "none"}`, `Quote: ${f.source?.quote ?? "none"}`].join("\n")),
     ].join("\n"),
   );
-  const roles = d.roles
-    .filter((x) => x.status === "apply" || x.status === "applied")
-    .map((x) => `${x.title} · ${x.url ?? "no link"} (${x.status === "applied" ? "applied" : "open"})`);
+  const roles = focusOf(d.roles, true).map(
+    (x) => `${x.title} · ${x.url ?? "no link"} (${x.status === "applied" ? "applied" : "open"})`,
+  );
   const evidence = new Map<string, Evidence>();
   for (const f of FIELDS) for (const e of v.version[f]?.evidence ?? []) evidence.set(e.claim, e);
   const steer = [v.steer.format, v.steer.idea].filter(Boolean).join(" · ");

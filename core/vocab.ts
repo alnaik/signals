@@ -20,7 +20,9 @@ export type Kind = (typeof KINDS)[number];
 // `close` is written only by the past-applications import; the board has no Close button.
 // `remove_contact` takes back one saved person: `entry` names their contact entry (the log is
 // append-only, so a Remove is a line of its own). `proof_built` says the proof Work planned is made,
-// with its link: only then does a draft lead with it.
+// with its link: only then does a draft lead with it. `focus` turns a role in or out of what Work,
+// Narrow and the proof folder aim at (`on`), or makes it the only one (`only`); dismissing is
+// "not for me", focus is "still mine, not what this proof is about".
 export const ACTIONS = [
   "apply",
   "applied",
@@ -32,6 +34,7 @@ export const ACTIONS = [
   "copy",
   "remove_contact",
   "proof_built",
+  "focus",
 ] as const;
 export type Action = (typeof ACTIONS)[number];
 

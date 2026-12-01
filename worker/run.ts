@@ -18,7 +18,7 @@ import path from "node:path";
 import { profile } from "../apply/me.ts";
 import { bunNow } from "../core/bun.ts";
 import { loadConfig } from "../core/config.ts";
-import { derive } from "../core/derive.ts";
+import { derive, factInFocus, focusOf } from "../core/derive.ts";
 import * as index from "../core/index-db.ts";
 import { getSecret } from "../core/keychain.ts";
 import { capLeft, record } from "../core/ledger.ts";
@@ -100,8 +100,11 @@ function readMe(file: string, max = 20_000): string {
 /** The prompt: the gathered facts, numbered, then the candidate's positioning and evidence. */
 export function prompt(id: string): string {
   const d = derive(read(id));
+  // Only the roles in focus, and only the facts about them or the company as a whole: a posting
+  // of a role dismissed or turned out of focus since an earlier run stays out.
+  const focused = focusOf(d.roles);
   const facts = d.facts
-    .filter((f) => !f.failed)
+    .filter((f) => !f.failed && factInFocus(f, d.roles, focused))
     .map(
       (f) =>
         `${f.n}. [${f.group}] ${f.text} — "${(f.source?.quote ?? "").slice(0, 400)}" (${f.source?.url ?? ""})`,
@@ -117,7 +120,7 @@ export function prompt(id: string): string {
   const whose = name ? `${name}'s` : "The candidate's";
   return [
     name ? `The candidate: ${name}.` : "",
-    `Thread ${id}: ${d.company || id}. Roles: ${d.roles.map((r) => r.title).join("; ") || "none"}.`,
+    `Thread ${id}: ${d.company || id}. Roles: ${focused.map((r) => r.title).join("; ") || "none"}.`,
     `Facts:\n${facts.join("\n") || "(none)"}`,
     who,
     also,

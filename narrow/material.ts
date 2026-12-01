@@ -6,7 +6,7 @@
 // wasn't saved. The log is the source of truth, so a version and the material it was built from
 // stay together, and no second index can go stale.
 //
-// What is read: the thread's open roles' posting text (role_text, else fetched and kept the way
+// What is read: the thread's open roles' posting text (those in focus) (role_text, else fetched and kept the way
 // the Inbox's read does it, ats/detail.ts roleText); and every link the brief cites: a GitHub issue
 // (body and top comments, after a fresh check it is still open, unassigned and has no open PR: the
 // problem's own issue taken stops Narrow, any other is kept with a note), a
@@ -20,7 +20,7 @@ import { isLinkedIn } from "../apply/linkedin.ts";
 import { roleText } from "../ats/detail.ts";
 import { ATS_URL, boardRoot } from "../ats/reader.ts";
 import { open } from "../core/db.ts";
-import type { Detail, Fact } from "../core/derive.ts";
+import { type Detail, type Fact, focusOf } from "../core/derive.ts";
 import { htmlToText, politeGet } from "../core/http.ts";
 import { paths } from "../core/paths.ts";
 import { bare } from "../draft/shape.ts";
@@ -251,7 +251,7 @@ export async function gather(thread: string, d: Detail): Promise<Material> {
 
   // The postings of the open roles.
   const ids = roleIds(thread);
-  const roles = d.roles.filter((r) => r.url && (r.status === "apply" || r.status === "applied"));
+  const roles = focusOf(d.roles, true).filter((r) => r.url); // the open roles in focus
   for (const r of roles.slice(0, MAX_ROLES)) {
     const url = r.url!;
     done.add(url);

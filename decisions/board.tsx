@@ -140,7 +140,8 @@ export function nextStep(
 ): "work" | "narrow" | "folder" | "draft" | "sent" | null {
   if (d.status === "researching" || d.status === "sent" || d.status === "replied" || d.status === "closed")
     return null;
-  if (!d.research || !d.stage) return "work";
+  // No brief, or the roles in focus changed since it was written: Work again aims it anew.
+  if (!d.research || !d.stage || d.research.focusChanged) return "work";
   return ({ brief: "narrow", narrowed: "folder", folder: "draft", drafted: "sent" } as const)[d.stage];
 }
 

@@ -125,3 +125,18 @@ test("Remove takes back one saved person by their contact entry, and says who th
   );
   expect(index.reindex("a.dev")).toMatchObject({ status: "person found", contact: { name: ann.data.name } });
 });
+
+test("focus turns a role in or out, or makes it the only one; a dismissed role can't be focused", () => {
+  thread("f.dev");
+  expect(decide("f.dev", { action: "focus", url: "https://elsewhere/1", on: false }).ok).toBe(false);
+  expect(ok(decide("f.dev", { action: "focus", url: URL, on: false })).toast).toBe(
+    "Out of focus · Backend Engineer",
+  );
+  expect(index.reindex("f.dev")?.roles[0]?.focus).toBe(false);
+  expect(ok(decide("f.dev", { action: "focus", url: URL, only: true })).toast).toBe(
+    "Focus: only Backend Engineer",
+  );
+  expect(index.reindex("f.dev")?.roles[0]?.focus).toBe(true);
+  ok(decide("f.dev", { action: "drop", url: URL }));
+  expect(decide("f.dev", { action: "focus", url: URL, on: true }).ok).toBe(false);
+});

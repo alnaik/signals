@@ -158,6 +158,9 @@ function Narrow({ d, ctx }: { d: Detail; ctx: Ctx }) {
   return (
     <section className="d-sec">
       <span className="d-label">Proof · 90-minute version</span>
+      {d.research.focusChanged && (
+        <div className="held-text">Focus changed since this brief: press Work again.</div>
+      )}
       {last && last.step !== "version" && <div className="held-text">{last.text}</div>}
       {version && (
         <>

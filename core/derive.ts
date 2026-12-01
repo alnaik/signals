@@ -46,6 +46,7 @@ export type Research = {
   person: Cited & { name: string; role: string };
   proof: Cited & { budget: string };
   uncited: number;
+  focusChanged: boolean; // a role's focus was turned since this brief: Work again aims it anew
 };
 
 export type Role = {
@@ -57,6 +58,7 @@ export type Role = {
   status: RoleStatus;
   since: string;
   reposted?: string;
+  focus: boolean; // in what Work, Narrow and the proof folder aim at (on unless you turned it off)
 };
 
 export type Summary = {
@@ -176,6 +178,14 @@ export function derive(log: Entry[], now = new Date()): Detail {
   let version: string | null = null; // the Narrow version built from it, while it is the latest outcome
   let folder = false;
   let drafted = false;
+  // The roles turned out of focus when the brief was written, to tell a focus changed since.
+  const offNow = () =>
+    [...roles.values()]
+      .filter((r) => !r.focus)
+      .map((r) => r.key)
+      .sort()
+      .join("\n");
+  let offAtBrief = "";
 
   // A key from another read may name the posting's host with www. (Weave's gone notes on 2026-10-28).
   const role = (key: string | undefined) =>
@@ -211,6 +221,7 @@ export function derive(log: Entry[], now = new Date()): Detail {
           status: "apply",
           since: e.ts,
           ...(d.reposted ? { reposted: d.reposted } : {}),
+          focus: true,
         });
         break;
       }
@@ -226,6 +237,12 @@ export function derive(log: Entry[], now = new Date()): Detail {
           case "applied":
             setRole(d.url, "applied", e.ts);
             break;
+          case "focus": {
+            const r = role(d.url);
+            if (r && d.only) for (const x of roles.values()) x.focus = x === r;
+            else if (r) r.focus = !!d.on;
+            break;
+          }
           case "drop":
             if (d.url) setRole(d.url, "dismissed", e.ts);
             else close([d.reason, d.text].filter(Boolean).join(": ") || "dropped", e.ts);
@@ -312,6 +329,7 @@ export function derive(log: Entry[], now = new Date()): Detail {
         if (d.problem) {
           block = e; // a research entry from before the redesign is a timeline line
           [version, folder, drafted] = [null, false, false];
+          offAtBrief = offNow();
         }
         break;
       case "narrow":
@@ -381,6 +399,7 @@ export function derive(log: Entry[], now = new Date()): Detail {
       person: { ...cite(d.person), name: d.person?.name ?? "", role: d.person?.role ?? "" },
       proof: { ...cite(d.proof), budget: d.proof?.budget ?? "" },
       uncited: 0,
+      focusChanged: offNow() !== offAtBrief,
     };
     s.research.uncited = [s.research.problem, s.research.person, s.research.proof].filter(
       (l) => l.uncited,
@@ -412,4 +431,42 @@ export function summarize(id: string, log: Entry[], now = new Date()): Summary {
 export function detail(id: string, log: Entry[], now = new Date()): Detail {
   const d = derive(log, now);
   return { ...d, id, company: d.company || id };
+}
+
+/**
+ * The roles a thread aims at: not dismissed, and in focus. With none in focus (every one turned
+ * off), all the roles not dismissed, so a thread never aims at nothing. `open` keeps only the roles
+ * still listed or applied to (apply, applied), as Narrow and the proof folder read them.
+ */
+export function focusOf(roles: Role[], open = false): Role[] {
+  const live = roles.filter((r) =>
+    open ? r.status === "apply" || r.status === "applied" : r.status !== "dismissed",
+  );
+  const focused = live.filter((r) => r.focus);
+  return focused.length ? focused : live;
+}
+
+/**
+ * The roles a fact is about, or [] for a company-wide fact (GitHub, crt.sh, HN, money). Work
+ * writes three kinds about one role: the posting and what it says (its link is the role's),
+ * the hiring-history line (it starts with the role's title), and who shared the posting (its
+ * text names the title).
+ */
+export function rolesOfFact(f: Fact, roles: Role[]): Role[] {
+  if (f.group !== "hiring") return [];
+  const url = f.source?.url ? bareUrl(f.source.url) : "";
+  const byUrl = url ? roles.filter((r) => r.url && bareUrl(r.url) === url) : [];
+  if (byUrl.length) return byUrl;
+  const title =
+    /^Posting: (.+)$/.exec(f.text)?.[1] ??
+    /^(.+?): on the board \d+ days/.exec(f.text)?.[1] ??
+    /shared the (.+) posting$/.exec(f.text)?.[1] ??
+    /^The posting says who the (.+) works for$/.exec(f.text)?.[1];
+  return title ? roles.filter((r) => r.title === title) : [];
+}
+
+/** Whether a fact belongs in what Work and Narrow read: company-wide, or about a role in focus. */
+export function factInFocus(f: Fact, roles: Role[], focused: Role[]): boolean {
+  const about = rolesOfFact(f, roles);
+  return !about.length || about.some((r) => focused.includes(r));
 }

@@ -401,6 +401,9 @@ function Research({ d, ctx }: { d: Detail; ctx: Ctx }) {
           )}
         </span>
       </div>
+      {r?.focusChanged && !working && (
+        <div className="held-text">Focus changed since this brief: press Work again.</div>
+      )}
       {working && (
         <div className="muted">
           researching ·{" "}
@@ -434,11 +437,22 @@ function Roles({ d, ctx }: { d: Detail; ctx: Ctx }) {
   if (d.roles.length === 0) return null;
   const shown = d.roles.filter((r) => r.status !== "dismissed");
   const dismissed = d.roles.filter((r) => r.status === "dismissed");
+  // Focus: what Work, Narrow and the proof folder aim at. Only worth a switch with two roles or more.
+  const live = shown.filter((r) => r.status !== "gone");
+  const focusing = live.length >= 2;
+  const inFocus = live.filter((r) => r.focus).length;
   return (
     <section className="d-sec" style={{ gap: 6 }}>
-      <div className="d-label">Roles</div>
+      <div className="d-label">
+        Roles
+        {focusing && inFocus > 0 && inFocus < live.length && (
+          <span className="muted" style={{ marginLeft: 8, textTransform: "none", letterSpacing: 0 }}>
+            Focus: {inFocus} of {live.length}
+          </span>
+        )}
+      </div>
       {shown.map((r) => (
-        <RoleLine key={r.key} r={r} d={d} ctx={ctx} />
+        <RoleLine key={r.key} r={r} d={d} ctx={ctx} focusing={focusing} />
       ))}
       {dismissed.length > 0 && (
         <button type="button" className="collapsed" aria-expanded={open} onClick={() => setOpen(!open)}>
@@ -451,8 +465,19 @@ function Roles({ d, ctx }: { d: Detail; ctx: Ctx }) {
   );
 }
 
-function RoleLine({ r, d, ctx }: { r: Detail["roles"][number]; d: Detail; ctx: Ctx }) {
+function RoleLine({
+  r,
+  d,
+  ctx,
+  focusing = false,
+}: {
+  r: Detail["roles"][number];
+  d: Detail;
+  ctx: Ctx;
+  focusing?: boolean;
+}) {
   const out = r.status === "gone" || r.status === "dismissed";
+  const switchable = focusing && !out;
   return (
     <div
       className={out ? "faint" : ""}
@@ -475,6 +500,26 @@ function RoleLine({ r, d, ctx }: { r: Detail["roles"][number]; d: Detail; ctx: C
         >
           Dismiss
         </button>
+      )}
+      {switchable && (
+        <>
+          <button
+            type="button"
+            className="small"
+            aria-pressed={r.focus}
+            title="In focus: what Work, Narrow and the proof folder aim at"
+            onClick={() => decide(ctx, d.id, { action: "focus", url: r.key, on: !r.focus })}
+          >
+            {r.focus ? "In focus" : "Out of focus"}
+          </button>
+          <button
+            type="button"
+            className="link"
+            onClick={() => decide(ctx, d.id, { action: "focus", url: r.key, only: true })}
+          >
+            Only this
+          </button>
+        </>
       )}
     </div>
   );

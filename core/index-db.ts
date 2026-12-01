@@ -9,7 +9,7 @@ let db: Database | null = null;
 let dbPath = "";
 
 // Bump VERSION when the table or a summary's fields change: an older index.db is dropped and rebuilt.
-const VERSION = 7;
+const VERSION = 8;
 const SCHEMA = `
 CREATE TABLE IF NOT EXISTS threads (
   id TEXT PRIMARY KEY,

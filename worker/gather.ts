@@ -5,7 +5,7 @@
 
 import { isLinkedIn } from "../apply/linkedin.ts";
 import { open } from "../core/db.ts";
-import { derive, type Role } from "../core/derive.ts";
+import { derive, focusOf, type Role } from "../core/derive.ts";
 import { htmlToText, politeGet } from "../core/http.ts";
 import * as index from "../core/index-db.ts";
 import { append, type Entry, read } from "../core/log.ts";
@@ -160,7 +160,8 @@ export async function gather(
       out.skipped.push(`${label}: ${(err as Error).message.slice(0, 120)}`);
     }
   };
-  const roles = d.roles.filter((r) => r.status !== "dismissed");
+  // The roles in focus (all not dismissed when none is): their postings, history and hiring manager.
+  const roles = focusOf(d.roles);
   const company = companyOfThread(thread);
   // The company's roles as its boards listed them, with the text kept of those that fit.
   const seen = company
@@ -185,7 +186,7 @@ export async function gather(
   if (company)
     for (const s of signalsOf(company.id, 3)) {
       if (s.source === "linkedin" || !s.text || s.text.trim().length < 40) continue;
-      if (roles.some((r) => r.url === s.url)) continue; // a posting: read below
+      if (d.roles.some((r) => r.url === s.url)) continue; // a posting: read below, or out of focus
       add({
         group: s.source === "hn" || s.kind === "posting" ? "hiring" : "product",
         text: `${company.name}, named in a post (${s.source_tag})${s.title ? `: ${s.title}` : ""}`,
