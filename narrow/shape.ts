@@ -72,6 +72,8 @@ export type Version = Partial<Record<Field, Line>> & { seen_as?: string };
 export type Context = {
   facts: Fact[]; // the thread's, numbered as in the prompt
   problemFacts: number[]; // the facts the brief's problem cites: Shows rests on one
+  cited: number[]; // the facts the brief cites (problem, person, proof): only their links may appear
+  domain?: string; // the thread's own: named bare ("contoso.dev"), it is no stray link
   saved: Saved[]; // numbered from 1 in the prompt; those with a file only
   evidence: Evidence[]; // numbered from 1 in the prompt
 };
@@ -83,14 +85,29 @@ const clean = (s: unknown) =>
     .replace(/\s+/g, " ")
     .trim();
 
-/** Every link a text holds, as written: http(s), www., or a bare domain with a path. */
+// Web endings a bare domain is read by. File endings that are also country domains (.md, .py,
+// .sh, .rs, .pl) are left out, so README.md is never a link.
+const TLDS =
+  "com|org|net|io|ai|dev|app|co|gg|me|so|xyz|tech|cloud|site|online|info|biz|gov|edu|us|uk|de|fr|eu|nl|se|ca|au|in|jp";
+const LINK = new RegExp(
+  `(?:https?:\\/\\/|www\\.)[^\\s<>"'()[\\]]+|\\b[a-z0-9-]+(?:\\.[a-z0-9-]+)+\\/[^\\s<>"'()[\\]]*|\\b(?:[a-z0-9-]+\\.)+(?:${TLDS})\\b(?![\\w.-]*[\\w/])`,
+  "gi",
+);
+
+/** Every link a text holds, as written: http(s), www., a domain with a path, or a bare domain. */
 export function linksIn(text: string): string[] {
-  const found = text.match(
-    /(?:https?:\/\/|www\.)[^\s<>"'()[\]]+|\b[a-z0-9-]+(?:\.[a-z0-9-]+)+\/[^\s<>"'()[\]]*/gi,
-  );
-  return (found ?? []).map((l) => l.replace(/[.,;:!?…]+$/, ""));
+  return (text.match(LINK) ?? []).map((l) => l.replace(/[.,;:!?…]+$/, ""));
 }
 const fold = (url: string) => bare(url).toLowerCase();
+const hostOf = (url: string) => {
+  try {
+    return new URL(/^https?:\/\//i.test(url) ? url : `https://${url}`).hostname
+      .toLowerCase()
+      .replace(/^www\./, "");
+  } catch {
+    return "";
+  }
+};
 
 /**
  * A line that speaks of the candidate's own past work ("you built", "your earlier project", "as you
@@ -108,12 +125,17 @@ export function aboutYou(text: string): boolean {
  */
 export function check(a: Answer, c: Context): Checked {
   const byN = new Map(c.facts.filter((f) => !f.failed).map((f) => [f.n, f]));
+  const cited = new Set(c.cited.filter((n) => byN.has(n)));
   const files = c.saved.filter((s) => s.file);
-  const allowed = new Set(
-    [...byN.values()]
-      .flatMap((f) => (f.source?.url ? [fold(f.source.url)] : []))
-      .concat(files.map((s) => fold(s.url))),
-  );
+  // The links a field may hold: the cited facts' and the saved pages'. A bare domain may name the
+  // host of one of them, or the thread's own.
+  const urls = [...cited]
+    .flatMap((n) => (byN.get(n)!.source?.url ? [byN.get(n)!.source!.url!] : []))
+    .concat(files.map((s) => s.url));
+  const allowed = new Set(urls.map(fold));
+  const hosts = new Set([...urls.map(hostOf), ...(c.domain ? [c.domain.toLowerCase()] : [])]);
+  const stranger = (l: string) =>
+    !allowed.has(fold(l)) && !(!/[/:]/.test(l) && hosts.has(l.toLowerCase().replace(/^www\./, "")));
   const version: Version = {};
   const missing: string[] = [];
   const core: string[] = [];
@@ -124,7 +146,7 @@ export function check(a: Answer, c: Context): Checked {
     const facts = [...new Set(said.facts ?? [])].filter((n) => byN.has(n));
     const evidence = [...new Set(said.evidence ?? [])].filter((i) => c.evidence[i - 1]);
     const sources = [...new Set(said.sources ?? [])].filter((i) => files[i - 1]);
-    const stray = linksIn(text).find((l) => !allowed.has(fold(l)));
+    const stray = linksIn(text).find(stranger);
     const why: string | null = !text
       ? "nothing written"
       : countWords(text) > CAPS[field]
@@ -135,8 +157,10 @@ export function check(a: Answer, c: Context): Checked {
             ? "it spoke of your past work and cited no evidence item"
             : field === "shows" && !facts.some((n) => c.problemFacts.includes(n))
               ? "it rests on none of the facts the brief's problem cites"
-              : field === "first_step" && !facts.some((n) => byN.get(n)!.source?.url) && !sources.length
-                ? "it names no fact's link and no saved file"
+              : field === "first_step" &&
+                  !facts.some((n) => cited.has(n) && byN.get(n)!.source?.url) &&
+                  !sources.length
+                ? "it names no cited fact's link and no saved file"
                 : null;
     if (why) {
       const line = `${LABEL[field]} (${why})`;

@@ -5,6 +5,7 @@ import { useState } from "react";
 import { safeHref } from "../board/format.ts";
 import type { BoardFeature, Ctx } from "../board/slots.ts";
 import type { Detail } from "../core/derive.ts";
+import { ProofFolder } from "../proof/card.tsx";
 import {
   FIELDS,
   FORMATS,
@@ -155,6 +156,7 @@ function Narrow({ d, ctx }: { d: Detail; ctx: Ctx }) {
           )}
         </>
       )}
+      {version && <ProofFolder d={d} ctx={ctx} />}
       {(last?.step === "version" || last?.step === "failed") && (
         <>
           <Material saved={last.saved} />

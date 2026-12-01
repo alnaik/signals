@@ -13,7 +13,7 @@ import { canUseSmallModel, type Effort, NO_MODEL, NoModelKey, OverCap, smallJson
 import { clip, type Evidence } from "../draft/shape.ts";
 import { evidenceList } from "../draft/write.ts";
 import { validate } from "../worker/validate.ts";
-import { gather, type Material } from "./material.ts";
+import { citedFacts, gather, type Material } from "./material.ts";
 import {
   type Answer,
   CAPS,
@@ -66,11 +66,11 @@ Return one version, in plain words:
 - make: one sentence, the thing to build (${CAPS.make} words at most).
 - shows: which problem from the brief it answers, in their terms, citing in facts at least one of the facts the brief's problem cites (${CAPS.shows} words at most).
 - seen_as: how they will see it: "${SEEN_AS.join('", "')}".
-- first_step: what to do in the next ten minutes, starting from a fact's link (its number in facts) or a saved page (its number in sources) (${CAPS.first_step} words at most).
+- first_step: what to do in the next ten minutes, starting from the link of a fact the brief cites (its number in facts) or a saved page (its number in sources) (${CAPS.first_step} words at most).
 - done_when: before → after → the difference they would see (${CAPS.done_when} words at most).
 - left_out: what the brief's full proof had that this version skips (${CAPS.left_out} words at most).
 
-Every field lists what it rests on: fact numbers in facts, saved page numbers in sources, the candidate's evidence items in evidence. Numbers never go in the text. Write no link but a fact's own link. Say nothing about the candidate's past work unless that field cites the evidence item that shows it. Small, real and finished beats big and half-done: the 90-minute version. When the candidate steers (a format, an idea), those are their own words: follow them where the facts allow.`;
+Every field lists what it rests on: fact numbers in facts, saved page numbers in sources, the candidate's evidence items in evidence. Numbers never go in the text. Write no link but the link of a fact the brief cites (problem, person or proof) or of a saved page. Say nothing about the candidate's past work unless that field cites the evidence item that shows it. Small, real and finished beats big and half-done: the 90-minute version. When the candidate steers (a format, an idea), those are their own words: follow them where the facts allow.`;
 
 const factLines = (facts: Fact[]) =>
   facts
@@ -182,7 +182,8 @@ export async function press(id: string, body: { format?: unknown; idea?: unknown
 
   const evidence = evidenceList();
   const user = prompt(d, m, evidence, steer);
-  const ctx = { facts: d.facts, problemFacts, saved: m.saved, evidence };
+  const cited = citedFacts(d).map((f) => f.n);
+  const ctx = { facts: d.facts, problemFacts, cited, domain: id, saved: m.saved, evidence };
   const since = new Date().toISOString();
   let reasons: string[] = [];
   let calls = 0;

@@ -10,6 +10,7 @@ type Status = {
   done: boolean;
   dataDir: string;
   cloudSynced: boolean;
+  proofs: { typed: string; path: string | null; error: string | null };
   runner: string;
   model: {
     on: "subscription" | "api-key" | null;
@@ -423,6 +424,7 @@ function PositioningForm({ s, ctx, send }: { s: Status; ctx: Ctx; send: Send }) 
 function Setup({ ctx, at }: { ctx: Ctx; at?: string }) {
   const [s, setS] = useState<Status | null>(null);
   const [dir, setDir] = useState("");
+  const [proofs, setProofs] = useState("");
   const [profile, setProfile] = useState<Record<string, unknown>>({});
   const [filters, setFilters] = useState({
     remote_ok: true,
@@ -435,6 +437,7 @@ function Setup({ ctx, at }: { ctx: Ctx; at?: string }) {
     const st: Status = await r.json();
     setS(st);
     setDir(st.dataDir);
+    setProofs(st.proofs.typed);
     setProfile(st.profile);
     const f = st.profile.filters ?? {};
     setPlaces(placesFrom(f));
@@ -659,6 +662,34 @@ function Setup({ ctx, at }: { ctx: Ctx; at?: string }) {
             ? "This folder is cloud-synced (iCloud Drive, Dropbox…), which can damage its files: pick a plain folder."
             : "A plain folder in your home folder, not iCloud Drive or Dropbox."}
         </span>
+      </Step>
+
+      <Step n={9} title="Where proof folders go" id="set-proofs">
+        <span className="muted">
+          Make proof folder, on a thread, makes one folder here for each proof you build with Claude Code. It
+          must be inside your home folder, outside the data folder and Job Signal's own folder, with no link
+          on the way.
+        </span>
+        <div style={{ display: "flex", gap: 8 }}>
+          <input
+            aria-label="Proof folders"
+            value={proofs}
+            onChange={(e) => setProofs(e.target.value)}
+            style={{ flex: 1 }}
+          />
+          <button
+            type="button"
+            disabled={proofs === s.proofs.typed}
+            onClick={() => send("/api/setup/proofs-folder", { dir: proofs })}
+          >
+            Use this folder
+          </button>
+        </div>
+        {s.proofs.error ? (
+          <span className="held-text">{s.proofs.error}</span>
+        ) : (
+          <span className="faint">{s.proofs.path}</span>
+        )}
       </Step>
 
       <div style={{ display: "flex", justifyContent: "flex-end", paddingBottom: 40 }}>

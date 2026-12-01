@@ -11,6 +11,7 @@ import { claudeSignedIn, connection } from "../core/model.ts";
 import { dataDir, ensureLayout, isCloudSynced, paths, saveDataDir } from "../core/paths.ts";
 import { updateState } from "../core/state.ts";
 import { isConnected as gmailConnected } from "../gmail/client.ts";
+import { proofsFolder, proofsRoot } from "../proof/folder.ts";
 import { declaredCost, isAvailable, loadProviders, PRICE_NOTE } from "../providers/registry.ts";
 import type { Capability } from "../providers/types.ts";
 import { spendNow } from "../report/spend.ts";
@@ -257,6 +258,7 @@ export async function status() {
     done: isDone(),
     dataDir: dataDir(),
     cloudSynced: isCloudSynced(dataDir()),
+    proofs: proofsFolder(),
     // A lookup provider's key carries its price line (providers/*.ts).
     keys: await (async () => {
       const prices = new Map((await loadProviders()).map((p) => [p.key ?? p.name, p.price]));
@@ -286,6 +288,19 @@ export async function status() {
     providers: await providerRows(),
     prompt: readFileSync(path.join(import.meta.dir, "positioning-prompt.txt"), "utf8"),
   };
+}
+
+/** Where proof folders are made: checked as Make proof folder checks it, then saved as typed. */
+export function setProofsFolder(dir: string): string {
+  const typed = dir.trim();
+  const abs = proofsRoot(typed);
+  writeConfig(
+    editSection(configText(), "[proofs]", (body) => {
+      const line = `folder = ${JSON.stringify(typed)}`;
+      return /^folder\s*=.*$/m.test(body) ? body.replace(/^folder\s*=.*$/m, line) : `${line}\n${body}`;
+    }),
+  );
+  return abs;
 }
 
 export function setDataDir(dir: string): string {

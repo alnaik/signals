@@ -195,6 +195,8 @@ function ctx(id: string, saved: Saved[] = []): Context {
   return {
     facts: d.facts,
     problemFacts: [1, 2],
+    cited: [1, 2, 3, 4, 5, 6],
+    domain: id,
     saved,
     evidence: [{ claim: "Built a claim checker for AI answers", url: "https://example.com/claim" }],
   };
@@ -225,7 +227,7 @@ test("the checks: Make, Shows or First step failing rejects the version; the oth
   expect(r.core).toEqual([
     "Make (over 30 words)",
     "Shows (it rests on none of the facts the brief's problem cites)",
-    "First step (it names no fact's link and no saved file)",
+    "First step (it names no cited fact's link and no saved file)",
   ]);
   expect(r.missing).toEqual([
     "missing: Done when (it had a link no fact holds (https://evil.example/page))",
@@ -256,6 +258,12 @@ test("links and lines about you are found as written", () => {
     "contoso.dev/docs/a",
   ]);
   expect(linksIn("before/after, v1.2 and README.md")).toEqual([]);
+  // A bare domain, with no path, is a link too; file names and versions are not.
+  expect(linksIn("Post it on evil.example.com, or contoso.dev's blog.")).toEqual([
+    "evil.example.com",
+    "contoso.dev",
+  ]);
+  expect(linksIn("Edit index.ts, main.py, setup.sh and Node.js, e.g. v2.1.3")).toEqual([]);
   expect(aboutYou("Reuse the checker you built last year")).toBe(true);
   expect(aboutYou("You’ve shipped this before")).toBe(true);
   expect(aboutYou("Open your terminal and clone the repo")).toBe(false);
@@ -441,4 +449,37 @@ test("an archived repo's issue stops Narrow when it is the problem's own, and is
   const issue = (last(other) as VersionData).saved.find((x) => x.url === ISSUE)!;
   expect(issue.file).toMatch(/^[0-9a-f]{16}\.txt$/);
   expect(issue.note).toBe("taken: repo is archived (last push 2024)");
+});
+
+test("only the brief's cited facts and the saved pages may be linked; First step starts from one of them", () => {
+  const id = thread();
+  // Fact 7: on the thread, but the brief cites it nowhere.
+  append(id, {
+    actor: "gather",
+    kind: "fact",
+    data: { group: "product", text: "A forum thread" },
+    source: { type: "page", url: "https://forum.contoso.example/t/9", quote: "slow reasons" },
+  });
+  const c = ctx(id);
+  const r = check(
+    {
+      ...GOOD,
+      first_step: said("Open the forum thread and copy its example", { facts: [7] }),
+      done_when: said("Done when it is posted at https://forum.contoso.example/t/9"),
+      left_out: said("Posting it on evil.example.com"),
+    },
+    c,
+  );
+  expect(r.core).toEqual(["First step (it names no cited fact's link and no saved file)"]);
+  expect(r.missing).toEqual([
+    "missing: Done when (it had a link no fact holds (https://forum.contoso.example/t/9))",
+    "missing: Left out (it had a link no fact holds (evil.example.com))",
+  ]);
+  // A bare domain that is the thread's own, or a cited page's host, is no stray link.
+  const ok = check(
+    { ...GOOD, make: said(`A checker for ${id} agents`), left_out: said("A page on blog.contoso.example") },
+    c,
+  );
+  expect(ok.core).toEqual([]);
+  expect(ok.missing).toEqual([]);
 });

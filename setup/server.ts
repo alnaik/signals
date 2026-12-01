@@ -15,6 +15,7 @@ import {
   setDataDir,
   setKey,
   setLimit,
+  setProofsFolder,
   setProviderOrder,
   setProviderPrice,
   setRunnerMode,
@@ -77,6 +78,9 @@ export const feature: ServerFeature = {
       }),
     },
     "/api/setup/data-dir": { POST: post((b) => ({ toast: `Data folder: ${setDataDir(String(b.dir))}` })) },
+    "/api/setup/proofs-folder": {
+      POST: post((b) => ({ toast: `Proof folders go in ${setProofsFolder(String(b.dir ?? ""))}` })),
+    },
     "/api/setup/key": {
       POST: post(async (b) => {
         await setKey(String(b.name), String(b.value ?? ""));

@@ -25,6 +25,9 @@ export const DEFAULTS = {
   runner: {
     mode: "claude-code-subscription" as "claude-code-subscription" | "claude-code-api-key" | "agent-sdk",
   },
+  // Where "Make proof folder" makes a thread's folder: under your home folder, outside the data
+  // and app folders (proof/folder.ts proofsRoot).
+  proofs: { folder: "~/proofs" },
   schedule: { night_start: "01:00", night_end: "06:00" },
   polling: { per_host_rps: 1, user_agent: "JobSignal/0.1 (personal job search; contact via repo)" },
   // robots.txt is honoured everywhere except these URL prefixes; each use is logged.

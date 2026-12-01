@@ -12,6 +12,7 @@ export const KINDS = [
   "note",
   "draft",
   "narrow",
+  "proof_folder",
 ] as const;
 export type Kind = (typeof KINDS)[number];
 
