@@ -8,7 +8,8 @@
 //
 // What is read: the thread's open roles' posting text (role_text, else fetched and kept the way
 // the Inbox's read does it, ats/detail.ts roleText); and every link the brief cites: a GitHub issue
-// (body and top comments, after a fresh check it is still open, unassigned and has no open PR), a
+// (body and top comments, after a fresh check it is still open, unassigned and has no open PR: the
+// problem's own issue taken stops Narrow, any other is kept with a note), a
 // GitHub repo (README and top-level files), any other public page (a text snapshot through
 // politeGet). Board listings, crt.sh, x.com, LinkedIn and GitHub folder views are never fetched:
 // they are listed as not saved.
@@ -38,7 +39,7 @@ export const materialDir = (thread: string, ...rest: string[]) =>
 export type Material = {
   saved: Saved[];
   texts: Map<string, string>; // file → its text, for the prompt
-  taken: { url: string; flags: string[] }[]; // cited issues closed, assigned or with an open PR
+  taken: { url: string; flags: string[] }[]; // the problem's cited issues closed, assigned or with an open PR
 };
 
 /** The facts the brief cites (problem, person, proof) that still hold, in order. */
@@ -203,23 +204,31 @@ function boardsOf(thread: string): Set<string> {
 
 /**
  * Read and keep the material for one thread. A cited issue that is closed, assigned or has an open
- * PR stops it before anything else is read: `taken` says which.
+ * PR stops it before anything else is read only when it is the problem itself (the source of one of
+ * the problem's facts): `taken` says which. Cited only under the person or the proof, a taken issue
+ * is still read and kept, with a note that says it is taken.
  */
 export async function gather(thread: string, d: Detail): Promise<Material> {
   const cited = citedFacts(d);
   const urls = [...new Map(cited.filter((f) => f.source?.url).map((f) => [f.source!.url!, f])).values()];
+  const problem = new Set(d.research?.problem.facts ?? []);
+  const problemUrls = new Set(
+    d.facts.filter((f) => problem.has(f.n) && !f.failed && f.source?.url).map((f) => f.source!.url!),
+  );
   const saved: Saved[] = [];
   const texts = new Map<string, string>();
   const taken: Material["taken"] = [];
 
-  // First, the fresh check on every cited issue: one taken, and nothing else is read.
-  const checked = new Map<string, string>(); // url → why it couldn't be checked
+  // First, the fresh check on every cited issue: the problem's own issue taken, and nothing else is read.
+  const checked = new Map<string, string>(); // url → what to check yourself
   for (const f of urls) {
     const url = f.source!.url!;
     if (!issueOf(url)) continue;
     try {
       const flags = await duplicateCheck(url);
-      if (flags.length) taken.push({ url, flags });
+      if (!flags.length) continue;
+      if (problemUrls.has(url)) taken.push({ url, flags });
+      else checked.set(url, `taken: ${flags.join("; ")}`);
     } catch (err) {
       checked.set(url, `GitHub didn't say whether it is still open (${why(err)}): check it yourself`);
     }
@@ -282,7 +291,9 @@ export async function gather(thread: string, d: Detail): Promise<Material> {
       const unsure = checked.get(url);
       if (unsure) s.note = unsure;
     } catch (err) {
-      skip(url, label, kind, checked.get(url) ?? why(err));
+      const unsure = checked.get(url);
+      if (unsure?.startsWith("taken: ")) saved.push({ url, label, kind, reason: why(err), note: unsure });
+      else skip(url, label, kind, unsure ?? why(err));
     }
   }
   return { saved, texts, taken };

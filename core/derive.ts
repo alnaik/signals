@@ -40,6 +40,7 @@ export type Fact = {
 // or resting on a fact whose link broke, is uncited and shown greyed.
 export type Cited = { text: string; facts: number[]; uncited: boolean };
 export type Research = {
+  id: string; // the research entry's id: what a later step (Narrow) was built from
   ts: string;
   problem: Cited;
   person: Cited & { name: string; role: string };
@@ -346,6 +347,7 @@ export function derive(log: Entry[], now = new Date()): Detail {
     };
     const d = block.data;
     s.research = {
+      id: block.id,
       ts: block.ts,
       problem: cite(d.problem),
       person: { ...cite(d.person), name: d.person?.name ?? "", role: d.person?.role ?? "" },

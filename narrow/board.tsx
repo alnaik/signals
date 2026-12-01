@@ -89,6 +89,7 @@ function Material({ saved }: { saved: Saved[] }) {
       {not.map((s) => (
         <div key={s.url} className="muted">
           <Link url={s.url} label={s.label} /> · {s.reason}
+          {s.note && <span className="held-text"> · {s.note}</span>}
         </div>
       ))}
     </div>

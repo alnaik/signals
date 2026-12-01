@@ -51,7 +51,9 @@ export type Saved = {
   kind: "posting" | "issue" | "repo" | "page";
   file?: string;
   reason?: string;
-  note?: string; // saved, with something to check yourself (an issue GitHub didn't say is still open)
+  // Something to check yourself: an issue GitHub didn't say is still open, or one cited only under
+  // the person or the proof that is taken ("taken: issue is closed; assigned to …").
+  note?: string;
 };
 
 /** The model's answer, as its schema allows it. */
@@ -186,14 +188,30 @@ export type NarrowData =
   | { step: "taken"; text: string; issues: { url: string; flags: string[] }[] }
   | { step: "none"; text: string };
 
-/** The thread's latest Narrow outcome and its latest version. */
+/**
+ * The thread's latest Narrow outcome and the version to show. A later Work brief clears both: what
+ * was narrowed belongs to the brief before it. A later taken, none or failed outcome clears the
+ * version. A Narrow entry's refs hold the id of the brief it was built from; a version built from
+ * any brief but the latest is never shown, nor is any other outcome for an older brief.
+ */
 export function narrowState(entries: Entry[]): { last: NarrowData | null; version: VersionData | null } {
   let last: NarrowData | null = null;
   let version: VersionData | null = null;
+  let brief: string | null = null; // the latest research entry with a brief
+  let from: string | undefined; // the brief the last outcome was built from, when recorded
   for (const e of entries) {
+    if (e.kind === "research" && e.data?.problem) {
+      brief = e.id;
+      last = null;
+      version = null;
+      continue;
+    }
     if (e.kind !== "narrow") continue;
     last = e.data as NarrowData;
-    if (last.step === "version") version = last;
+    version = last.step === "version" ? last : null;
+    from = e.refs?.[0];
   }
+  // Built from a brief that is no longer the latest (Work ran again during the press): stale.
+  if (from && from !== brief) return { last: null, version: null };
   return { last, version };
 }
