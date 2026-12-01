@@ -36,6 +36,9 @@ export function useBoard() {
   const [live, setLive] = useState(false);
   const openRef = useRef<string | null>(null);
   openRef.current = openId;
+  // The list is laid out on the first load whatever is open: a thread opened from the address
+  // before /api/board answered would otherwise freeze the empty list under its drawer.
+  const laidOut = useRef(false);
 
   const relayout = useCallback((m: Map<string, Summary>) => setLayout(layoutOf([...m.values()])), []);
 
@@ -47,7 +50,8 @@ export function useBoard() {
       const m = new Map(d.threads.map((t) => [t.id, t]));
       setData(d);
       setRows(m);
-      if (!openRef.current || relayoutNow) relayout(m);
+      if (!openRef.current || relayoutNow || !laidOut.current) relayout(m);
+      laidOut.current = true;
       const target = id ?? openRef.current;
       if (openRef.current && openRef.current === target) {
         const r = await fetch(`/api/threads/${target}`);
