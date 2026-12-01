@@ -1,7 +1,11 @@
 import { useEffect, useState } from "react";
+import { usePressing } from "../board/presses.ts";
 import type { BoardFeature, Ctx } from "../board/slots.ts";
 import { Copy } from "../board/ui.tsx";
 import type { Detail } from "../core/derive.ts";
+import { writeDraft } from "../draft/board.tsx";
+import { pressNarrow } from "../narrow/board.tsx";
+import { makeProofFolder } from "../proof/card.tsx";
 
 async function decide(ctx: Ctx, id: string, body: Record<string, unknown>, url?: string): Promise<boolean> {
   const res = await ctx.post(url ?? `/api/threads/${id}/decision`, body);
@@ -130,7 +134,40 @@ function PositioningOffer({ id, ctx }: { id: string; ctx: Ctx }) {
   );
 }
 
-/** Work · Mark sent / Got a reply. */
+/** The next step on the thread's proof, as Detail's stage says: the same press as its block's. */
+export function nextStep(
+  d: Pick<Detail, "status" | "stage" | "research">,
+): "work" | "narrow" | "folder" | "draft" | "sent" | null {
+  if (d.status === "researching" || d.status === "sent" || d.status === "replied" || d.status === "closed")
+    return null;
+  if (!d.research || !d.stage) return "work";
+  return ({ brief: "narrow", narrowed: "folder", folder: "draft", drafted: "sent" } as const)[d.stage];
+}
+
+const STEPS = {
+  narrow: { label: "Narrow", busy: "Narrowing…", key: "narrow", run: pressNarrow },
+  folder: { label: "Make proof folder", busy: "Making…", key: "proof", run: makeProofFolder },
+  draft: {
+    label: "Write a draft",
+    busy: "Writing…",
+    key: "draft",
+    run: (ctx: Ctx, id: string) => writeDraft(ctx, id),
+  },
+} as const;
+
+/** The next step's press, shown running wherever it was started. */
+function StepButton({ d, ctx, step }: { d: Detail; ctx: Ctx; step: keyof typeof STEPS }) {
+  const s = STEPS[step];
+  const busy = usePressing(`${s.key}:${d.id}`);
+  return (
+    <button type="button" className="primary" disabled={busy} onClick={() => s.run(ctx, d.id)}>
+      {busy ? s.busy : s.label}
+    </button>
+  );
+}
+
+/** The next step first (Work, Narrow, Make proof folder, Write a draft, Mark sent), then Work and
+ * Mark sent when they aren't it; Got a reply once sent. */
 function Footer({ d, ctx }: { d: Detail; ctx: Ctx }) {
   const [offer, setOfferHere] = useState(offerFor === d.id);
   const [why, setWhy] = useState(blocked.get(d.id) ?? null);
@@ -155,6 +192,7 @@ function Footer({ d, ctx }: { d: Detail; ctx: Ctx }) {
     </button>
   );
   const sent = d.status === "sent" || d.status === "replied";
+  const next = nextStep(d);
   return (
     <>
       {why && d.status !== "researching" && (
@@ -162,12 +200,19 @@ function Footer({ d, ctx }: { d: Detail; ctx: Ctx }) {
           {why}
         </span>
       )}
+      {(next === "narrow" || next === "folder" || next === "draft") && (
+        <StepButton d={d} ctx={ctx} step={next} />
+      )}
       {d.status === "researching"
         ? btn(d.tonight ? "Next in line" : "Researching…", () => {}, "quiet")
-        : btn("Work", () => work(ctx, d.id), d.status ? "" : "primary")}
+        : btn("Work", () => work(ctx, d.id), next === "work" ? "primary" : "")}
       {sent
         ? d.status === "sent" && btn("Got a reply", () => decide(ctx, d.id, { action: "got_reply" }))
-        : btn("Mark sent", () => decide(ctx, d.id, { action: "mark_sent" }), d.contact ? "primary" : "")}
+        : btn(
+            "Mark sent",
+            () => decide(ctx, d.id, { action: "mark_sent" }),
+            next === "sent" ? "primary" : "",
+          )}
     </>
   );
 }

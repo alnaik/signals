@@ -74,7 +74,17 @@ export type Summary = {
   lastTs: string;
   contact: { name: string; role: string } | null;
   problem: string | null; // the research block's Problem line
+  stage: Stage | null; // how far the proof got under the current brief
 };
+
+/**
+ * How far the proof got under the thread's current brief: Work's brief, a Narrow version built
+ * from it, a proof folder made from that version, a draft written since the brief. Only steps
+ * taken for the current brief count: a new brief starts again at "brief". Mirrors
+ * narrow/shape.ts narrowState and proof/shape.ts currentVersion, which the thread's blocks use.
+ */
+export const STAGES = ["brief", "narrowed", "folder", "drafted"] as const;
+export type Stage = (typeof STAGES)[number];
 
 export type Detail = Summary & {
   facts: Fact[];
@@ -143,6 +153,7 @@ export function derive(log: Entry[], now = new Date()): Detail {
     lastTs: start,
     contact: null,
     problem: null,
+    stage: null,
     facts: [],
     channels: [],
     contacts: [],
@@ -161,6 +172,10 @@ export function derive(log: Entry[], now = new Date()): Detail {
   const roles = new Map<string, Role>();
   const failed = new Set<string>();
   let block: Entry | null = null;
+  // The proof's steps under the latest brief (see Stage).
+  let version: string | null = null; // the Narrow version built from it, while it is the latest outcome
+  let folder = false;
+  let drafted = false;
 
   // A key from another read may name the posting's host with www. (Weave's gone notes on 2026-10-28).
   const role = (key: string | undefined) =>
@@ -294,7 +309,20 @@ export function derive(log: Entry[], now = new Date()): Detail {
         });
         break;
       case "research":
-        if (d.problem) block = e; // a research entry from before the redesign is a timeline line
+        if (d.problem) {
+          block = e; // a research entry from before the redesign is a timeline line
+          [version, folder, drafted] = [null, false, false];
+        }
+        break;
+      case "narrow":
+        version = block && d.step === "version" && e.refs?.[0] === block.id ? e.id : null;
+        folder = false;
+        break;
+      case "proof_folder":
+        if (version && d.narrow === version) folder = true;
+        break;
+      case "draft":
+        if (block && d.step === "draft") drafted = true;
         break;
       // Hypotheses, talking points, proof plans and problem tags from before the redesign
       // stay in the log and show only in the Timeline.
@@ -358,6 +386,7 @@ export function derive(log: Entry[], now = new Date()): Detail {
       (l) => l.uncited,
     ).length;
     s.problem = s.research.problem.text || null;
+    s.stage = drafted ? "drafted" : folder ? "folder" : version ? "narrowed" : "brief";
   }
   // With no status word, how the last run ended. A contact nothing verified (old runs: "Unknown",
   // or a name from the model's recall) counts as no one; a research block naming someone the

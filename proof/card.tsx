@@ -2,6 +2,7 @@
 // brief; once made, "Proof started" with its path, Open folder, the cited repo (cloned, or a
 // Clone it press) and the command to copy.
 import { useState } from "react";
+import { press, usePressing } from "../board/presses.ts";
 import type { Ctx } from "../board/slots.ts";
 import { Copy } from "../board/ui.tsx";
 import type { Detail } from "../core/derive.ts";
@@ -17,14 +18,16 @@ import {
 
 /** Make proof folder, as a press: the toast says what came of it. */
 export async function makeProofFolder(ctx: Ctx, id: string): Promise<void> {
-  try {
-    const res = await ctx.post(`/api/proof/${id}`, {});
-    const out = await res.json().catch(() => ({ toast: "Something went wrong" }));
-    ctx.toast(out.toast);
-  } catch {
-    ctx.toast("Making the folder lost its connection to the board; press again");
-  }
-  await ctx.refetch(id);
+  await press(`proof:${id}`, async () => {
+    try {
+      const res = await ctx.post(`/api/proof/${id}`, {});
+      const out = await res.json().catch(() => ({ toast: "Something went wrong" }));
+      ctx.toast(out.toast);
+    } catch {
+      ctx.toast("Making the folder lost its connection to the board; press again");
+    }
+    await ctx.refetch(id);
+  });
 }
 
 /** The cited repo: cloned into sources/repo/, waiting for Clone it, or why not. */
@@ -130,15 +133,11 @@ function Started({ d, ctx, f }: { d: Detail; ctx: Ctx; f: FolderData }) {
 
 /** Under Narrow's version: the folder's press, or the folder made for it. */
 export function ProofFolder({ d, ctx }: { d: Detail; ctx: Ctx }) {
-  const [busy, setBusy] = useState(false);
+  const busy = usePressing(`proof:${d.id}`);
   const cur = currentVersion(d.entries, d.research?.id);
   if (!cur) return null;
   const f = folderOf(d.entries, cur.entry.id);
-  const go = async () => {
-    setBusy(true);
-    await makeProofFolder(ctx, d.id);
-    setBusy(false);
-  };
+  const go = () => makeProofFolder(ctx, d.id);
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
       {f && <Started d={d} ctx={ctx} f={f} />}

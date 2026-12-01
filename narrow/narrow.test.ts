@@ -13,6 +13,7 @@ import {
   aboutYou,
   type Context,
   check,
+  doneLines,
   linksIn,
   NO_STAKEHOLDER,
   narrowState,
@@ -300,7 +301,7 @@ test("Narrow reads the cited pages first, keeps them by hash, lists what it won'
   expect(line).toMatchObject({ station: "narrow", model: "claude-sonnet-5-5", pressed: true });
   expect(v.usd).toBe(line.usd);
   expect(v.calls).toBe(1);
-  expect(OUTSIDE_LEDGER).toMatch(/claude session/);
+  expect(OUTSIDE_LEDGER).toMatch(/your own Claude Code session/);
 });
 
 test("a taken issue is said on the thread and nothing runs", async () => {
@@ -482,4 +483,23 @@ test("only the brief's cited facts and the saved pages may be linked; First step
   );
   expect(ok.core).toEqual([]);
   expect(ok.missing).toEqual([]);
+});
+
+test("Done when shows as before, after and difference when it is written that way", () => {
+  expect(
+    doneLines("Before: a reason with no source. After: each reason marked. The difference: drift shows"),
+  ).toEqual([
+    "Before: a reason with no source.",
+    "After: each reason marked.",
+    "The difference: drift shows",
+  ]);
+  expect(doneLines("before: slow; after: fast; difference: 3x")).toEqual([
+    "before: slow;",
+    "after: fast;",
+    "difference: 3x",
+  ]);
+  expect(doneLines("Before: slow. After: fast.")).toEqual(["Before: slow. After: fast."]);
+  expect(doneLines("It runs in one command and shows the difference")).toEqual([
+    "It runs in one command and shows the difference",
+  ]);
 });

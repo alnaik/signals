@@ -1,6 +1,6 @@
 import { useState } from "react";
 import type { Summary } from "../core/derive.ts";
-import { age, pad2, rolesSummary, statusWord } from "./format.ts";
+import { age, pad2, rolesSummary, rowWord } from "./format.ts";
 import { useWorkLine } from "./progress.ts";
 import type { Ctx } from "./slots.ts";
 import type { Layout } from "./store.ts";
@@ -8,7 +8,8 @@ import { EmptyHint, State } from "./ui.tsx";
 
 function ThreadRow({ s, selected, ctx }: { s: Summary; selected: boolean; ctx: Ctx }) {
   const line = useWorkLine(s.id);
-  const word = line ? `researching · ${line}` : statusWord(s);
+  const row = rowWord(s);
+  const word = line ? `researching · ${line}` : row.word;
   return (
     <div className={`row quiet${selected ? " selected" : ""}`} onClick={() => ctx.open(s.id)}>
       <span className="n">{s.needsYou ? <span className="sq sig" /> : null}</span>
@@ -17,7 +18,14 @@ function ThreadRow({ s, selected, ctx }: { s: Summary; selected: boolean; ctx: C
         <span className="muted">{rolesSummary(s.roles)}</span>
         <span className="faint">{age(s.lastTs)}</span>
       </div>
-      {word ? <State state={word} /> : <span />}
+      {word ? (
+        <span style={{ display: "inline-flex", gap: 8, alignItems: "baseline" }}>
+          {!line && row.context && <span className="faint">{row.context}</span>}
+          <State state={word} />
+        </span>
+      ) : (
+        <span />
+      )}
     </div>
   );
 }

@@ -541,7 +541,7 @@ textarea {
   top: 0;
   right: 0;
   bottom: 0;
-  width: min(560px, 100%);
+  width: min(640px, 100%);
   background: var(--paper);
   border-left: 1px solid var(--line);
   box-shadow: -12px 0 32px rgba(17, 17, 17, 0.1);
@@ -2032,4 +2032,11 @@ textarea {
   .ns-margin .ns-text {
     transition: none;
   }
+}
+/* Narrow's version: Make and First step, what to build first, carry a little more weight. */
+.point.lead {
+  border-left: 2px solid var(--ink);
+  margin-left: -10px;
+  padding-left: 8px;
+  font-weight: 500;
 }

@@ -247,3 +247,40 @@ describe("the people on a thread", () => {
     expect(emails(two)).toEqual(["hillary@tessera.dev"]);
   });
 });
+
+describe("the proof's stage", () => {
+  const brief = () =>
+    e("research", {
+      problem: { text: "Reasons drift", facts: [] },
+      person: { name: "", role: "", text: "", facts: [] },
+      proof: { text: "a checker", facts: [] },
+    });
+  test("brief, narrowed, folder ready, drafted: only what was done under the current brief counts", () => {
+    expect(derive([posting()]).stage).toBeNull();
+    const b = brief();
+    const log = [posting(), b];
+    expect(derive(log).stage).toBe("brief");
+    const v = e("narrow", { step: "version" }, { refs: [b.id] });
+    log.push(v);
+    expect(derive(log).stage).toBe("narrowed");
+    log.push(e("proof_folder", { narrow: "someone else's" }));
+    expect(derive(log).stage).toBe("narrowed");
+    log.push(e("proof_folder", { narrow: v.id }));
+    expect(derive(log).stage).toBe("folder");
+    log.push(e("draft", { step: "candidates" }));
+    expect(derive(log).stage).toBe("folder");
+    log.push(e("draft", { step: "draft" }));
+    expect(derive(log).stage).toBe("drafted");
+    // Work again: a new brief starts over; a version built from the old brief doesn't count.
+    const again = brief();
+    log.push(again);
+    expect(derive(log).stage).toBe("brief");
+    log.push(e("narrow", { step: "version" }, { refs: [b.id] }));
+    expect(derive(log).stage).toBe("brief");
+    // A version, then a later press that found the problem taken: back to the brief.
+    log.push(e("narrow", { step: "version" }, { refs: [again.id] }));
+    expect(derive(log).stage).toBe("narrowed");
+    log.push(e("narrow", { step: "taken" }, { refs: [again.id] }));
+    expect(derive(log).stage).toBe("brief");
+  });
+});

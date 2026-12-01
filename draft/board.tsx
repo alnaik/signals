@@ -2,6 +2,7 @@
 // send button. What enters it is checked in code (draft/shape.ts).
 import { useState } from "react";
 import { safeHref } from "../board/format.ts";
+import { press, usePressing } from "../board/presses.ts";
 import type { BoardFeature, Ctx } from "../board/slots.ts";
 import { Copy } from "../board/ui.tsx";
 import type { Detail } from "../core/derive.ts";
@@ -140,24 +141,28 @@ function Body({ m, max }: { m: DraftData | FollowupData; max: number }) {
   );
 }
 
-function Message({ d, ctx }: { d: Detail; ctx: Ctx }) {
-  const [busy, setBusy] = useState(false);
-  const [others, setOthers] = useState(false);
-  if (!d.research) return null;
-  const s = draftState(d.entries);
-  const go = async (body: Record<string, unknown>) => {
-    setBusy(true);
-    setOthers(false);
+/** Write a draft (or again, a follow-up, with an evidence item picked), as a press. */
+export async function writeDraft(ctx: Ctx, id: string, body: Record<string, unknown> = {}): Promise<void> {
+  await press(`draft:${id}`, async () => {
     try {
-      const res = await ctx.post(`/api/draft/${d.id}`, body);
+      const res = await ctx.post(`/api/draft/${id}`, body);
       const out = await res.json().catch(() => ({ toast: "Something went wrong" }));
       ctx.toast(out.toast);
     } catch {
       ctx.toast("Writing the draft lost its connection to the board; press again");
-    } finally {
-      setBusy(false);
     }
-    await ctx.refetch(d.id);
+    await ctx.refetch(id);
+  });
+}
+
+function Message({ d, ctx }: { d: Detail; ctx: Ctx }) {
+  const busy = usePressing(`draft:${d.id}`);
+  const [others, setOthers] = useState(false);
+  if (!d.research) return null;
+  const s = draftState(d.entries);
+  const go = async (body: Record<string, unknown>) => {
+    setOthers(false);
+    await writeDraft(ctx, d.id, body);
   };
   const last = s.last?.data;
   const draft = last?.step === "draft" ? (last as DraftData) : null;

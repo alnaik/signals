@@ -1,5 +1,5 @@
 // Small display helpers shared by the board and features.
-import type { Detail, Fact, Role, Summary } from "../core/derive.ts";
+import type { Detail, Fact, Role, Stage, Summary } from "../core/derive.ts";
 import { isStandIn } from "../core/vocab.ts";
 
 const MIN = 60_000;
@@ -64,6 +64,31 @@ export function statusWord(
   if (s.status === "researching" && s.tonight) return "researching · next in line";
   if (s.status === "closed") return `closed${s.closeReason ? ` (${s.closeReason})` : ""}`;
   return s.status ?? s.ran ?? null;
+}
+
+const STAGE_WORD: Record<Stage, string> = {
+  brief: "brief",
+  narrowed: "narrowed",
+  folder: "folder ready",
+  drafted: "drafted",
+};
+
+/**
+ * The Threads list's right-hand label: the furthest proof stage under the current brief, unless the
+ * conversation or a run says more (sent, replied, closed, researching). Who Work found stays as
+ * context only while nothing past the brief is done.
+ */
+export function rowWord(
+  s: Pick<Summary, "status" | "statusSince" | "closeReason" | "stage" | "ran"> & {
+    tonight?: boolean;
+    id?: string;
+  },
+): { word: string | null; context: string | null } {
+  const talking = s.status === "sent" || s.status === "replied" || s.status === "closed";
+  if (!s.stage || talking || s.status === "researching") return { word: statusWord(s), context: null };
+  const who =
+    s.status === "person found" ? "person found" : s.ran === "no person found" ? "no person found" : null;
+  return { word: STAGE_WORD[s.stage], context: s.stage === "brief" ? who : null };
 }
 
 export function roleWord(r: Role): string {

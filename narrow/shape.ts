@@ -16,7 +16,7 @@ export const SEEN_AS = ["repo with one command", "short screen recording", "live
 
 export const NO_STAKEHOLDER = "No stakeholder named yet: find one before drafting";
 export const OUTSIDE_LEDGER =
-  "The real spend is your own claude session in the proof folder, outside this ledger.";
+  "Building it runs in your own Claude Code session in the folder; that use isn't counted here.";
 export const NO_PROBLEM_FACTS =
   "Nothing narrowed: the brief's problem rests on no fact that still holds. Press Work again.";
 
@@ -55,6 +55,19 @@ export type Saved = {
   // the person or the proof that is taken ("taken: issue is closed; assigned to …").
   note?: string;
 };
+
+/**
+ * Done when as three lines, at "Before:", "After:" and "Difference:" (or "The difference:"), when
+ * all three are there; otherwise the one line as written.
+ */
+export function doneLines(text: string): string[] {
+  const parts = text
+    .split(/(?<!\bthe )(?=\b(?:before|after|(?:the )?difference):)/i)
+    .map((p) => p.trim())
+    .filter(Boolean);
+  const starts = parts.map((p) => p.toLowerCase().replace(/^the /, "").split(":")[0]);
+  return parts.length === 3 && starts.join() === "before,after,difference" ? parts : [text];
+}
 
 /** The model's answer, as its schema allows it. */
 type Said = { text: string; facts: number[]; sources: number[]; evidence: number[] };
