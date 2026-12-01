@@ -50,15 +50,26 @@ const githubIssues: Provider = {
   },
 };
 
-/** Duplicate check for a saved issue: who's assigned, and any open PR that references it. */
+/**
+ * Duplicate check for a saved issue: who's assigned, whether it's still open, whether its repo is
+ * archived (its issues stay open forever, but nobody can act on them), and any open PR that
+ * references it. Only the issue's own read failing throws; the repo and timeline reads are best effort.
+ */
 export async function duplicateCheck(issueUrl: string): Promise<string[]> {
   const m = issueUrl.match(/github\.com\/([^/]+)\/([^/]+)\/issues\/(\d+)/);
   if (!m) return [];
   const [, owner, repo, n] = m;
   const flags: string[] = [];
-  const issue = await api<Issue>(`https://api.github.com/repos/${owner}/${repo}/issues/${n}`, {
-    headers: headers(),
-  });
+  const [issue, info] = await Promise.all([
+    api<Issue>(`https://api.github.com/repos/${owner}/${repo}/issues/${n}`, { headers: headers() }),
+    api<{ archived?: boolean; pushed_at?: string | null }>(`https://api.github.com/repos/${owner}/${repo}`, {
+      headers: headers(),
+    }).catch(() => null),
+  ]);
+  if (info?.archived) {
+    const year = info.pushed_at?.slice(0, 4);
+    flags.push(`repo is archived${year && /^\d{4}$/.test(year) ? ` (last push ${year})` : ""}`);
+  }
   if (issue.assignees?.length) flags.push(`assigned to ${issue.assignees.map((a) => a.login).join(", ")}`);
   if (issue.state !== "open") flags.push(`issue is ${issue.state}`);
   const events = await api<{ event: string; source?: { issue?: Issue & { pull_request?: unknown } } }[]>(

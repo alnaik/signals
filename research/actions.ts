@@ -45,7 +45,7 @@ export async function search(thread: string, query: string, providers: string[])
       }
     }),
   );
-  // The duplicate check: an issue that's assigned or already has an open PR is flagged.
+  // The duplicate check: an issue that's assigned, in an archived repo or already has an open PR is flagged.
   await Promise.all(
     results
       .filter((r) => /github\.com\/[^/]+\/[^/]+\/issues\/\d+/.test(r.url))

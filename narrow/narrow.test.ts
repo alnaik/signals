@@ -112,7 +112,9 @@ const GOOD: Answer = {
 
 type Web = { asked: string[]; model: { effort?: string; system: string; max_tokens?: number }[] };
 /** The web and the model, mocked: GitHub's API, the pages, then the model's answers in turn. */
-function mockWeb(o: { answers?: unknown[]; assigned?: boolean; stop?: string; raw?: string } = {}): Web {
+function mockWeb(
+  o: { answers?: unknown[]; assigned?: boolean; archived?: boolean; stop?: string; raw?: string } = {},
+): Web {
   const web: Web = { asked: [], model: [] };
   const answers = [...(o.answers ?? [GOOD])];
   globalThis.fetch = (async (input: string | URL, init?: RequestInit) => {
@@ -136,6 +138,8 @@ function mockWeb(o: { answers?: unknown[]; assigned?: boolean; stop?: string; ra
         usage: { input_tokens: 9000, output_tokens: 600 },
       });
     }
+    if (url.endsWith("/repos/contoso-labs/agent"))
+      return Response.json({ archived: !!o.archived, pushed_at: "2024-03-05T10:00:00Z" });
     if (url.endsWith("/issues/42"))
       return Response.json({
         title: "Reasons drift from sources",
@@ -414,4 +418,27 @@ test("a taken issue cited only under the proof is still read, with a note; only 
   const issue = v.saved.find((x) => x.url === ISSUE)!;
   expect(issue.file).toMatch(/^[0-9a-f]{16}\.txt$/);
   expect(issue.note).toBe("taken: assigned to someone");
+});
+
+test("an archived repo's issue stops Narrow when it is the problem's own, and is a note when cited only under the proof", async () => {
+  const id = thread();
+  let web = mockWeb({ archived: true });
+  const toast = await press(id, {});
+  expect(toast).toContain(`${ISSUE} is taken (repo is archived (last push 2024))`);
+  expect(last(id)).toMatchObject({
+    step: "taken",
+    issues: [{ url: ISSUE, flags: ["repo is archived (last push 2024)"] }],
+  });
+  expect(web.model).toEqual([]);
+
+  const other = thread({ problem: [1, 3] });
+  web = mockWeb({
+    archived: true,
+    answers: [{ ...GOOD, shows: said("Reasons people can check", { facts: [3] }) }],
+  });
+  expect(await press(other, {})).toBe("Narrowed · all six fields");
+  expect(web.model).toHaveLength(1);
+  const issue = (last(other) as VersionData).saved.find((x) => x.url === ISSUE)!;
+  expect(issue.file).toMatch(/^[0-9a-f]{16}\.txt$/);
+  expect(issue.note).toBe("taken: repo is archived (last push 2024)");
 });

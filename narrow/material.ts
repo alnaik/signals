@@ -203,8 +203,8 @@ function boardsOf(thread: string): Set<string> {
 }
 
 /**
- * Read and keep the material for one thread. A cited issue that is closed, assigned or has an open
- * PR stops it before anything else is read only when it is the problem itself (the source of one of
+ * Read and keep the material for one thread. A cited issue that is closed, assigned, in an archived
+ * repo or has an open PR stops it before anything else is read only when it is the problem itself (the source of one of
  * the problem's facts): `taken` says which. Cited only under the person or the proof, a taken issue
  * is still read and kept, with a note that says it is taken.
  */
