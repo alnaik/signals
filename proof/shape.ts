@@ -3,6 +3,7 @@
 // board reads a thread's folder with it too. The folder itself is made in proof/folder.ts.
 import type { Entry } from "../core/log.ts";
 import type { VersionData } from "../narrow/shape.ts";
+import type { Clone } from "./clone.ts";
 
 /** `onFailure` on a hook (which blocks every tool when the guard can't run) needs this Claude Code. */
 export const MIN_CLAUDE = "2.1.295";
@@ -21,6 +22,7 @@ export type FolderData = {
   git: string | null; // why git init failed, or null
   sources: number; // pages copied into sources/
   not_saved: number; // pages listed in BRIEF.md as not saved
+  clone?: Clone | null; // a cited GitHub repo in sources/repo/, or why not; none when nothing cites one
 };
 
 /** "2.1.326 (Claude Code)" → [2, 1, 326]; null for anything without a version in it. */

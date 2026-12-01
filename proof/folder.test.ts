@@ -37,6 +37,7 @@ const opts = (claude: string | null = "2.1.326 (Claude Code)") => ({
   now: NOW,
   bun: process.execPath,
   claude: () => claude,
+  org: async () => null, // the company's GitHub org: none, unless a test says
 });
 
 beforeEach(() => {
@@ -173,9 +174,9 @@ test("the proofs folder: under your home, outside the data and app folders, no l
   expect(() => proofsRoot("~/afile", w)).toThrow(/is a file/);
 });
 
-test("Make proof folder writes the brief, the rules, the sources it names and the lockdown, and records it", () => {
+test("Make proof folder writes the brief, the rules, the sources it names and the lockdown, and records it", async () => {
   const t = thread();
-  const toast = makeFolder(t.id, opts());
+  const toast = await makeFolder(t.id, opts());
   const folder = path.join(home, "proofs", `${t.id}-2026-11-30`);
   expect(toast).toBe(`Proof folder made: ${folder}`);
   expect(readdirSync(folder).sort()).toEqual(
@@ -252,7 +253,7 @@ test("Make proof folder writes the brief, the rules, the sources it names and th
 
 test("the folder's own hook, run as its settings say, refuses a push and lets an edit through", async () => {
   const t = thread();
-  makeFolder(t.id, opts());
+  await makeFolder(t.id, opts());
   const folder = folderOf(read(t.id), t.narrow)!.path;
   const hook = JSON.parse(readFileSync(path.join(folder, ".claude/settings.json"), "utf8")).hooks
     .PreToolUse[0].hooks[0];
@@ -281,22 +282,22 @@ test("the folder's own hook, run as its settings say, refuses a push and lets an
   ).toBe(2);
 });
 
-test("a second press makes a second folder, never the same one", () => {
+test("a second press makes a second folder, never the same one", async () => {
   const t = thread();
-  makeFolder(t.id, opts());
-  makeFolder(t.id, opts());
+  await makeFolder(t.id, opts());
+  await makeFolder(t.id, opts());
   expect(existsSync(path.join(home, "proofs", `${t.id}-2026-11-30`))).toBe(true);
   expect(folderOf(read(t.id), t.narrow)!.path).toBe(path.join(home, "proofs", `${t.id}-2026-11-30-2`));
 });
 
-test("a version built from another brief makes no folder", () => {
+test("a version built from another brief makes no folder", async () => {
   const t = thread();
   // The version records a brief that isn't the thread's latest.
   const log = read(t.id);
   const v = log.findLast((e) => e.kind === "narrow")!;
   append(t.id, { actor: "narrow", kind: "narrow", data: v.data, refs: ["01OLDBRIEF"] });
   expect(currentVersion(read(t.id), t.brief)?.matches).toBe(false);
-  expect(() => makeFolder(t.id, opts())).toThrow(BRIEF_CHANGED);
+  await expect(makeFolder(t.id, opts())).rejects.toThrow(BRIEF_CHANGED);
   // Work again: a new brief, and no version under it.
   const other = thread();
   append(other.id, {
@@ -304,17 +305,17 @@ test("a version built from another brief makes no folder", () => {
     kind: "research",
     data: { ...read(other.id).find((e) => e.kind === "research")!.data },
   });
-  expect(() => makeFolder(other.id, opts())).toThrow(/Press Narrow first/);
+  await expect(makeFolder(other.id, opts())).rejects.toThrow(/Press Narrow first/);
   expect(existsSync(path.join(home, "proofs", `${t.id}-2026-11-30`))).toBe(false);
 });
 
-test("web text is fenced so it can't close its fence, triple backticks and all", () => {
+test("web text is fenced so it can't close its fence, triple backticks and all", async () => {
   expect(fence("plain")).toBe(`${QUOTED}\n\n\`\`\`\nplain\n\`\`\``);
   const f = fence(TRICK);
   expect(f.split("\n")[2]).toBe("``````"); // longer than the longest run (five)
   expect(f.endsWith("\n``````")).toBe(true);
   const t = thread({ person: false });
-  makeFolder(t.id, opts());
+  await makeFolder(t.id, opts());
   const brief = readFileSync(path.join(folderOf(read(t.id), t.narrow)!.path, "BRIEF.md"), "utf8");
   // The quote sits inside a six-backtick fence; the version and the role title, in theirs.
   expect(brief).toContain(
@@ -334,7 +335,7 @@ test("web text is fenced so it can't close its fence, triple backticks and all",
   expect(brief.split("\n")[2]).toBe("**No stakeholder named yet: find one before drafting.**");
 });
 
-test("an old or missing Claude Code is said, and the command updates it first", () => {
+test("an old or missing Claude Code is said, and the command updates it first", async () => {
   expect(parseVersion("2.1.326 (Claude Code)")).toEqual([2, 1, 326]);
   expect(parseVersion("claude: command not found")).toBeNull();
   expect(atLeast("2.1.295")).toBe(true);
@@ -345,7 +346,7 @@ test("an old or missing Claude Code is said, and the command updates it first", 
   expect(atLeast(null)).toBeNull();
   expect(atLeast("99999999999999999999.1.1")).toBeNull();
   const t = thread();
-  expect(makeFolder(t.id, opts("2.1.200 (Claude Code)"))).toBe(
+  expect(await makeFolder(t.id, opts("2.1.200 (Claude Code)"))).toBe(
     "Proof folder made. Update Claude Code first: 2.1.200 (Claude Code) is older than 2.1.295",
   );
   const f = folderOf(read(t.id), t.narrow)!;
@@ -356,10 +357,10 @@ test("an old or missing Claude Code is said, and the command updates it first", 
   );
 });
 
-test("Open folder opens only the folder recorded on the thread, and says when it was moved", () => {
+test("Open folder opens only the folder recorded on the thread, and says when it was moved", async () => {
   const t = thread();
   expect(() => openFolder(t.id, () => {})).toThrow(/No proof folder/);
-  makeFolder(t.id, opts());
+  await makeFolder(t.id, opts());
   const opened: string[] = [];
   expect(openFolder(t.id, (dir) => opened.push(dir))).toBe("Opened in Finder");
   const folder = folderOf(read(t.id), t.narrow)!.path;
