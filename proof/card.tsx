@@ -152,6 +152,14 @@ export function ProofFolder({ d, ctx }: { d: Detail; ctx: Ctx }) {
           </button>
         )}
         {!cur.matches && <span className="held-text">{BRIEF_CHANGED}</span>}
+        {!f && d.proofsFolder && (
+          <span className="muted" style={{ fontSize: 12 }}>
+            Saves to <code className="mono">{d.proofsFolder}</code> ·{" "}
+            <button type="button" className="link" onClick={() => ctx.page("settings")}>
+              Change
+            </button>
+          </span>
+        )}
       </div>
     </div>
   );

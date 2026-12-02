@@ -33,6 +33,7 @@ import {
   settingsJson,
 } from "./brief.ts";
 import { citedRepos, cloneRepo, type Git, pickRepo } from "./clone.ts";
+import { installPushCheck } from "./leaks.ts";
 import { atLeast, BRIEF_CHANGED, currentVersion, type FolderData, folderOf, MIN_CLAUDE } from "./shape.ts";
 
 const THREAD = /^[a-z0-9.-]+$/;
@@ -188,6 +189,8 @@ export async function makeFolder(id: string, o: Options = {}): Promise<string> {
       timeout: 20_000,
     });
     if (r.exitCode !== 0) git = r.stderr.toString().trim().slice(0, 200) || `git init exited ${r.exitCode}`;
+    // The push check: your push from your own terminal is refused when it would publish personal data.
+    else installPushCheck(folder, id, o.bun ?? bunPath());
   } catch (err) {
     git = (err as Error).message.slice(0, 200);
   }

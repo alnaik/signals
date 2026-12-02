@@ -194,6 +194,12 @@ test("the lockdown can't be touched from a command, and mail can't be sent", asy
     "osascript -e 'tell application \"Mail\" to send'",
     "sendmail person@contoso.example < note.txt",
     "mail -s hi person@contoso.example",
+    // The push check in .git/hooks, and the settings that would step past it.
+    "rm .git/hooks/pre-push",
+    "echo exit 0 > .git/hooks/pre-push",
+    "git config core.hooksPath /dev/null",
+    "git -c core.hooksPath=x commit -m wip",
+    "sed -i '' s/x/y/ .git/config",
   ];
   const out = await all(refused, bash);
   for (const c of refused) expect([c, out[c]!.code]).toEqual([c, 2]);

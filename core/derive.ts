@@ -94,6 +94,7 @@ export type Detail = Summary & {
   contacts: Contact[]; // everyone saved, oldest first, removed ones gone
   research: Research | null;
   entries: Entry[];
+  proofsFolder?: string; // where Make proof folder saves, as Settings has it (added by the server)
 };
 
 // Closes written before the redesign; they still close the thread they're in.

@@ -15,7 +15,7 @@
 // - gh, except the commands that only read (pr view, issue list, api without a write…);
 // - curl or wget to github.com with a method other than GET or HEAD, or a body or upload;
 // - osascript and sendmail anywhere, mail or mailx as a command;
-// - any command that mentions .claude, CLAUDE.md or .mcp.json;
+// - any command that mentions .claude, CLAUDE.md or .mcp.json, or git's hooks, config or hooksPath;
 // - a file tool's write to a path inside any .claude or .git folder, to ~/.claude.json, to any
 //   CLAUDE.md, or to the folder's .mcp.json, read through links;
 // - any tool whose name says mail, Outlook, browser, Chrome, computer use, Slack, Playwright or
@@ -158,6 +158,9 @@ export function commandRefusal(cmd: string): string | null {
     return "it mentions .claude, the folder's lockdown, which nothing here may touch";
   if (/\bclaude(\.local)?\.md\b/i.test(text)) return "it mentions CLAUDE.md, which nothing here may change";
   if (/\.mcp\.json\b/i.test(text)) return "it mentions .mcp.json, which nothing here may change";
+  // The push check lives in .git/hooks; hooksPath would point git past it.
+  if (/\.git\/(hooks|config)\b|hookspath/i.test(text))
+    return "it touches git's hooks or config, where the push check lives, which nothing here may change";
 
   const git = /(?<![\w-])git(?!\w)/i.test(text);
   const pushless = text.replace(/\bstash\s+push\b/gi, "stash");

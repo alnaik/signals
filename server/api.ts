@@ -1,3 +1,4 @@
+import { loadConfig } from "../core/config.ts";
 import { detail } from "../core/derive.ts";
 import * as index from "../core/index-db.ts";
 import * as log from "../core/log.ts";
@@ -29,7 +30,7 @@ export const coreRoutes: Record<string, Route> = {
       const id: string = req.params.id;
       const entries = log.read(id);
       if (entries.length === 0) return new Response("Not found", { status: 404 });
-      return Response.json(detail(id, entries));
+      return Response.json({ ...detail(id, entries), proofsFolder: loadConfig().proofs.folder });
     },
   },
 };
